@@ -426,12 +426,12 @@ export default function Products() {
                     {p.subCategory && <span className="text-vx-muted"> · {p.subCategory}</span>}
                   </td>
                   <td className="py-2.5 pr-3"><PriceCell key={`${p.slug}-${p.price}`} product={p} onSaved={reload} push={push} /></td>
-                  <td className="py-2.5 pr-3 space-x-1">
+                  <td className="py-2.5 pr-3"><div className="flex flex-wrap items-center gap-1.5">
                     <button onClick={() => toggle(p)} title="Yayın durumunu değiştir"><Badge tone={p.active ? 'green' : 'gray'}>{p.active ? 'Yayında' : 'Gizli'}</Badge></button>
                     {p.popular && <Badge tone="blue">Popüler</Badge>}
-                    {p.oldPrice > p.price && p.price != null && <Badge tone="red">İndirimli</Badge>}
+                    {p.oldPrice > p.price && p.price != null && <Badge tone="red">%{Math.round((1 - p.price / p.oldPrice) * 100)} indirim</Badge>}
                     {(p.images || []).length > 0 && <Badge>📷 {p.images.length}</Badge>}
-                  </td>
+                  </div></td>
                   <td className="py-2.5 text-right whitespace-nowrap space-x-2">
                     <Btn variant="ghost" onClick={() => move(p, -1)} aria-label="Yukarı taşı"><ArrowUp className="w-3.5 h-3.5" /></Btn>
                     <Btn variant="ghost" onClick={() => move(p, 1)} aria-label="Aşağı taşı"><ArrowDown className="w-3.5 h-3.5" /></Btn>

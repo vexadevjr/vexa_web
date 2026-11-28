@@ -7,6 +7,8 @@ import { Card, Btn, Badge, Empty, Pager, useAdmin, useLoad, fmtDate } from './ui
 const RANGES = [['day', 'Son 24 saat'], ['week', 'Son 7 gün'], ['month', 'Son 30 gün'], ['year', 'Son 12 ay']]
 const RANGE_NAME = Object.fromEntries(RANGES)
 const nf = (n) => Number(n || 0).toLocaleString('tr-TR')
+const ORDER_LABEL = { yeni: 'Yeni', onaylandi: 'Onaylandı', hazirlaniyor: 'Hazırlanıyor', 'teslim-edildi': 'Teslim edildi', iptal: 'İptal' }
+const TICKET_LABEL = { acik: 'Açık', yanitlandi: 'Yanıtlandı', kapali: 'Kapalı' }
 
 // ───────── smooth area chart with hover tooltip (no chart library) ─────────
 const smooth = (pts) => {
@@ -210,20 +212,22 @@ export default function Dashboard() {
         <Btn variant="ghost" onClick={() => goTo('portfolio', 'new')}><Plus className="w-4 h-4" /> Yeni proje</Btn>
         <Btn variant="ghost" onClick={() => goTo('tickets')}><MessageSquare className="w-4 h-4" /> Destek kutusu</Btn>
         <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-vx-line bg-vx-surface text-[13px] font-semibold text-white hover:bg-vx-line"><ExternalLink className="w-4 h-4" /> Siteyi aç</a>
+        <span className="ml-auto inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-[12px] font-semibold text-emerald-300"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/70" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" /></span> Canlı güncelleniyor</span>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {counters.map(({ k, label, icon: Icon, to }) => (
-          <button key={k} onClick={() => goTo(to)} className="text-left p-4 rounded-2xl bg-vx-card border border-vx-line hover:border-vx-accent-text/40 transition-colors">
-            <div className="flex items-center justify-between"><Icon className="w-5 h-5 text-vx-accent-text" />{ov && ov[k] > 0 && ['newOrders', 'openTickets', 'pendingReviews'].includes(k) && <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />}</div>
-            <div className="mt-3 text-2xl font-black text-white">{ov ? nf(ov[k]) : '…'}</div>
-            <div className="text-[12px] text-vx-muted">{label}</div>
+          <button key={k} onClick={() => goTo(to)} className="flex h-full flex-col text-left p-4 rounded-2xl bg-vx-card border border-vx-line hover:border-vx-accent-text/40 transition-colors">
+            <div className="flex items-center justify-between"><span className="grid h-10 w-10 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent-text"><Icon className="w-5 h-5" /></span>{ov && ov[k] > 0 && ['newOrders', 'openTickets', 'pendingReviews'].includes(k) && <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />}</div>
+            <div className="mt-4 text-2xl font-black leading-none tabular-nums text-white">{ov ? nf(ov[k]) : '…'}</div>
+            <div className="mt-1.5 text-[12px] text-vx-muted">{label}</div>
           </button>
         ))}
-        <div className="col-span-2 lg:col-span-1 p-4 rounded-2xl bg-gradient-to-br from-vx-accent/30 to-vx-card border border-vx-accent/40">
-          <Wallet className="w-5 h-5 text-vx-accent-soft" />
-          <div className="mt-3 text-2xl font-black text-white tabular-nums">{ov ? formatPrice(ov.revenue.total) : '…'}</div>
-          <div className="text-[12px] text-zinc-200">Toplam sipariş tutarı ({ov ? ov.revenue.count : 0} sipariş, iptaller hariç)</div>
+        <div className="col-span-2 lg:col-span-1 flex h-full flex-col p-4 rounded-2xl bg-gradient-to-br from-vx-accent/30 to-vx-card border border-vx-accent/40">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-vx-accent-soft"><Wallet className="w-5 h-5" /></span>
+          <div className="mt-4 text-2xl font-black leading-none tabular-nums text-white">{ov ? formatPrice(ov.revenue.total) : '…'}</div>
+          <div className="mt-1.5 text-[12px] text-zinc-200">Toplam sipariş tutarı</div>
+          <div className="text-[11px] text-vx-muted">{ov ? ov.revenue.count : 0} sipariş · iptaller hariç</div>
         </div>
       </div>
 
@@ -234,10 +238,10 @@ export default function Dashboard() {
         {error && <p className="text-[13px] text-rose-400">{error}</p>}
         {stats && (
           <div className="mb-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted flex items-center gap-2"><Eye className="w-4 h-4" /> Sayfa görüntüleme</div><div className="mt-1 text-2xl font-black text-white">{nf(stats.views)}</div><Delta now={stats.views} before={stats.prev.views} /></div>
-            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted flex items-center gap-2"><Users className="w-4 h-4" /> Tekil ziyaretçi</div><div className="mt-1 text-2xl font-black text-white">{nf(stats.unique)}</div><Delta now={stats.unique} before={stats.prev.unique} /></div>
-            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted">Ziyaretçi başına sayfa</div><div className="mt-1 text-2xl font-black text-white">{stats.unique ? (stats.views / stats.unique).toFixed(1) : '—'}</div><span className="text-[12px] text-vx-muted">{RANGE_NAME[range]}</span></div>
-            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted">En yoğun an</div><div className="mt-1 text-2xl font-black text-white">{stats.peak && stats.peak.views ? stats.peak.label : '—'}</div><span className="text-[12px] text-vx-muted">{stats.peak && stats.peak.views ? `${nf(stats.peak.views)} görüntüleme` : 'Henüz veri yok'}</span></div>
+            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted flex items-center gap-2"><Eye className="w-4 h-4" /> Sayfa görüntüleme</div><div className="mt-1 text-2xl font-black text-white">{nf(stats.views)}</div><div className="mt-1 min-h-[18px]"><Delta now={stats.views} before={stats.prev.views} /></div></div>
+            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted flex items-center gap-2"><Users className="w-4 h-4" /> Tekil ziyaretçi</div><div className="mt-1 text-2xl font-black text-white">{nf(stats.unique)}</div><div className="mt-1 min-h-[18px]"><Delta now={stats.unique} before={stats.prev.unique} /></div></div>
+            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted">Ziyaretçi başına sayfa</div><div className="mt-1 text-2xl font-black text-white">{stats.unique ? (stats.views / stats.unique).toFixed(1) : '—'}</div><div className="mt-1 min-h-[18px] text-[12px] text-vx-muted">{RANGE_NAME[range]}</div></div>
+            <div className="p-4 rounded-xl bg-vx-surface border border-vx-line"><div className="text-[12px] text-vx-muted">En yoğun an</div><div className="mt-1 text-2xl font-black text-white">{stats.peak && stats.peak.views ? stats.peak.label : '—'}</div><div className="mt-1 min-h-[18px] text-[12px] text-vx-muted">{stats.peak && stats.peak.views ? `${nf(stats.peak.views)} görüntüleme` : 'Henüz veri yok'}</div></div>
           </div>
         )}
         {!data && loading && <Empty>Yükleniyor…</Empty>}
@@ -264,7 +268,7 @@ export default function Dashboard() {
             {ov && ov.recentOrders.map((o) => (
               <li key={o.orderNo} className="py-3 flex items-center justify-between gap-3 text-[13px]">
                 <div className="min-w-0"><div className="font-semibold text-white truncate">{o.productName}</div><div className="text-vx-muted">{o.customer && o.customer.name} · {o.orderNo} · {fmtDate(o.createdAt)}</div></div>
-                <div className="text-right shrink-0"><div className="font-bold tabular-nums text-white">{formatPrice(o.price)}</div><Badge tone={o.status === 'yeni' ? 'amber' : o.status === 'iptal' ? 'red' : o.status === 'teslim-edildi' ? 'green' : 'blue'}>{o.status}</Badge></div>
+                <div className="text-right shrink-0"><div className="font-bold tabular-nums text-white">{formatPrice(o.price)}</div><Badge tone={o.status === 'yeni' ? 'amber' : o.status === 'iptal' ? 'red' : o.status === 'teslim-edildi' ? 'green' : 'blue'}>{ORDER_LABEL[o.status] || o.status}</Badge></div>
               </li>
             ))}
           </ul>
@@ -275,7 +279,7 @@ export default function Dashboard() {
             {ov && ov.recentTickets.map((t) => (
               <li key={t.ticketNo} className="py-3 flex items-center justify-between gap-3 text-[13px]">
                 <div className="min-w-0"><div className="font-semibold text-white truncate flex items-center gap-2">{t.unreadByAdmin && <i className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />}{t.subject}</div><div className="text-vx-muted">{t.name} · {t.ticketNo} · {fmtDate(t.updatedAt)}</div></div>
-                <Badge tone={t.status === 'acik' ? 'amber' : t.status === 'yanitlandi' ? 'green' : 'gray'}>{t.status}</Badge>
+                <Badge tone={t.status === 'acik' ? 'amber' : t.status === 'yanitlandi' ? 'green' : 'gray'}>{TICKET_LABEL[t.status] || t.status}</Badge>
               </li>
             ))}
           </ul>
