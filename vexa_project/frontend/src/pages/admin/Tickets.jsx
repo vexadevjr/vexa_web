@@ -14,7 +14,7 @@ const STATUS = { acik: ['Açık', 'amber'], yanitlandi: ['Yanıtlandı', 'green'
 
 function Detail({ ticketNo, onChanged, onGone }) {
   const { refreshCounts } = useAdmin()
-  const { data, error, reload } = useLoad(() => admin.ticket(ticketNo), [ticketNo])
+  const { data, error, reload } = useLoad(() => admin.ticket(ticketNo), [ticketNo], ['ticket'])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [toast, push] = useToast()
@@ -115,7 +115,7 @@ export default function Tickets() {
   const [applied, setApplied] = useState('')
   const [page, setPage] = useState(1)
   const [sel, setSel] = useState('')
-  const { data, loading, reload } = useLoad(() => admin.tickets({ status, q: applied, page }), [status, applied, page])
+  const { data, loading, reload } = useLoad(() => admin.tickets({ status, q: applied, page }), [status, applied, page], ['ticket'])
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-6 items-start">

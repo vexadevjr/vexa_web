@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LayoutDashboard, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
-import { AdminContext, Btn, TextField, Card } from './ui.jsx'
+import { AdminContext, Btn, TextField, Card, useToast } from './ui.jsx'
+import { liveAdmin } from '../../lib/live.js'
 import Dashboard from './Dashboard.jsx'
 import Products from './Products.jsx'
 import Discounts from './Discounts.jsx'
@@ -106,6 +107,8 @@ export default function AdminApp() {
   const [menu, setMenu] = useState(false)
   const [counts, setCounts] = useState({})
   const [focus, setFocus] = useState('')
+  const [events, setEvents] = useState({ order: 0, ticket: 0, review: 0, user: 0 })
+  const [toast, push] = useToast()
 
   useEffect(() => {
     document.title = 'Yönetim · Vexstar'
@@ -131,7 +134,47 @@ export default function AdminApp() {
     return () => clearInterval(id)
   }, [phase, refreshCounts])
 
-  const ctx = useMemo(() => ({ authLost, refreshCounts, counts, focus, goTo: (id, f = '') => go(id, f) }), [authLost, refreshCounts, counts, focus]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Anlık güncelleme: sunucudan olay gelince açık ekranlar F5 olmadan yenilenir, yeni olay için bildirim çıkar
+  useEffect(() => {
+    if (phase !== 'in') return undefined
+    const ALL = ['order', 'ticket', 'review', 'user']
+    const pending = new Set()
+    let timer = null
+    const flush = () => {
+      timer = null
+      const keys = [...pending]
+      pending.clear()
+      setEvents((e) => { const n = { ...e }; keys.forEach((k) => { n[k] = (n[k] || 0) + 1 }); return n })
+      refreshCounts()
+    }
+    const note = (type, d) => {
+      const l = d.label || d.id || ''
+      if (type === 'order' && d.action === 'new') return `Yeni sipariş: ${l}`
+      if (type === 'order' && d.action === 'cancel') return `Müşteri siparişi iptal etti: ${l}`
+      if (type === 'ticket' && d.action === 'new') return `Yeni destek talebi: ${l}`
+      if (type === 'ticket' && d.action === 'reply') return `Müşteri yanıt yazdı: ${l}`
+      if (type === 'review' && d.action === 'new') return `Onay bekleyen yeni değerlendirme: ${l}`
+      return ''
+    }
+    const stop = liveAdmin((type, d) => {
+      if (type === 'auth') { setPhase('login'); return }
+      const keys = type === 'sync' ? ALL : ALL.includes(type) ? [type] : []
+      if (!keys.length) return
+      keys.forEach((k) => pending.add(k))
+      if (!timer) timer = setTimeout(flush, 300)
+      const m = type === 'sync' ? '' : note(type, d)
+      if (m) push(m)
+    })
+    return () => { stop(); clearTimeout(timer) }
+  }, [phase, refreshCounts, push])
+
+  // sekme başlığında bekleyen iş sayısı
+  useEffect(() => {
+    const n = (counts.newOrders || 0) + (counts.openTickets || 0) + (counts.pendingReviews || 0)
+    document.title = `${n > 0 ? `(${n}) ` : ''}Yönetim · Vexstar`
+  }, [counts])
+
+  const ctx = useMemo(() => ({ authLost, refreshCounts, counts, events, focus, goTo: (id, f = '') => go(id, f) }), [authLost, refreshCounts, counts, events, focus]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function go(id, f = '') {
     setFocus(f)
@@ -157,6 +200,7 @@ export default function AdminApp() {
 
   return (
     <AdminContext.Provider value={ctx}>
+      {toast}
       <div className="min-h-screen text-white">
         <aside className={`fixed inset-y-0 left-0 z-40 w-[230px] flex flex-col bg-vx-surface border-r border-vx-line transition-transform duration-300 ${menu ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
           <button onClick={() => setMenu(false)} className="lg:hidden absolute top-3 right-3 text-vx-muted" aria-label="Kapat">

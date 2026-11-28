@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Star, BadgeCheck } from 'lucide-react'
+import { Star, BadgeCheck, Trash2 } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { formatPrice, termLabel } from '../../lib/format.js'
 import { Card, Btn, Badge, Empty, Pager, useAdmin, useLoad, useToast, fmtDate, confirmDo } from './ui.jsx'
@@ -54,12 +54,14 @@ function SecretCell({ o, f, onPurged }) {
   )
 }
 
-function OrderRow({ o, onChange }) {
+function OrderRow({ o, onChange, selected, onSelect, onDelete }) {
   const [open, setOpen] = useState(false)
   const next = NEXT[o.status]
   return (
-    <li className="rounded-xl bg-vx-surface border border-vx-line overflow-hidden">
-      <button onClick={() => setOpen((v) => !v)} className="w-full text-left p-4 flex flex-wrap items-center gap-x-6 gap-y-2" aria-expanded={open}>
+    <li className={`rounded-xl bg-vx-surface border overflow-hidden ${selected ? 'border-vx-accent-text/60' : 'border-vx-line'}`}>
+      <div className="flex items-stretch">
+      <label className="flex w-11 shrink-0 cursor-pointer items-center justify-center border-r border-vx-line" title="Seç"><input type="checkbox" className="h-4 w-4 accent-violet-500" checked={selected} onChange={(e) => onSelect(o.orderNo, e.target.checked)} aria-label={`${o.orderNo} siparişini seç`} /></label>
+      <button onClick={() => setOpen((v) => !v)} className="min-w-0 flex-1 text-left p-4 flex flex-wrap items-center gap-x-6 gap-y-2" aria-expanded={open}>
         <div className="min-w-[200px] flex-1">
           <div className="text-[14px] font-semibold text-white">{o.productName}</div>
           <div className="text-[12px] text-vx-muted">{o.orderNo} · {fmtDate(o.createdAt)}</div>
@@ -68,6 +70,7 @@ function OrderRow({ o, onChange }) {
         <div className="text-[15px] font-bold tabular-nums text-white">{formatPrice(o.price)}</div>
         <Badge tone={STATUS_TONE[o.status]}>{STATUS_NAME[o.status]}</Badge>
       </button>
+      </div>
       {open && (
         <div className="px-4 pb-4 pt-1 border-t border-vx-line space-y-4">
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-[13px] pt-3">
@@ -109,6 +112,7 @@ function OrderRow({ o, onChange }) {
             <select className="h-9 px-2 rounded-lg bg-vx-card border border-vx-line text-[13px] text-white" value={o.status} onChange={(e) => onChange(o.orderNo, e.target.value)} aria-label="Durumu değiştir">
               {ORDER_STATUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
+            <Btn variant="danger" className="ml-auto" onClick={() => onDelete(o)}><Trash2 className="h-3.5 w-3.5" /> Siparişi sil</Btn>
           </div>
         </div>
       )}
@@ -122,7 +126,7 @@ export function Orders() {
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
   const [page, setPage] = useState(1)
-  const { data, loading, reload } = useLoad(() => admin.orders({ status, q: applied, page }), [status, applied, page])
+  const { data, loading, reload } = useLoad(() => admin.orders({ status, q: applied, page }), [status, applied, page], ['order'])
   const [toast, push] = useToast()
 
   async function change(no, v, refreshOnly = false) {
@@ -140,8 +144,26 @@ export function Orders() {
       push(e.message, 'err')
     }
   }
+  const [picked, setPicked] = useState([])
   const counts = (data && data.counts) || {}
   const all = Object.values(counts).reduce((a, b) => a + b, 0)
+  const pageNos = data ? data.orders.map((o) => o.orderNo) : []
+  const allOnPage = pageNos.length > 0 && pageNos.every((n) => picked.includes(n))
+  const select = (no, on) => setPicked((l) => (on ? [...new Set([...l, no])] : l.filter((x) => x !== no)))
+
+  async function removeMany(list, text) {
+    if (!list.length || !confirmDo(text)) return
+    try {
+      const r = list.length === 1 ? await admin.deleteOrder(list[0]) : await admin.deleteOrders(list)
+      push(`${r.deleted} sipariş silindi. İşlem kaydına yazıldı.`)
+      setPicked((l) => l.filter((x) => !list.includes(x)))
+      reload()
+      refreshCounts()
+    } catch (e) {
+      push(e.message, 'err')
+    }
+  }
+  const removeOne = (o) => removeMany([o.orderNo], `${o.orderNo} (${o.productName}) siparişi KALICI olarak silinsin mi?\n\nBu işlem geri alınamaz; silinen sipariş özeti İşlem Kayıtları’na yazılır.`)
 
   return (
     <Card
@@ -161,7 +183,14 @@ export function Orders() {
       </div>
       {loading && !data && <Empty>Yükleniyor…</Empty>}
       {data && data.orders.length === 0 && <Empty>Bu filtrede sipariş yok.</Empty>}
-      <ul className="space-y-3">{data && data.orders.map((o) => <OrderRow key={o.orderNo} o={o} onChange={change} />)}</ul>
+      {data && data.orders.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-vx-line bg-vx-surface px-4 py-2.5 text-[13px]">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-zinc-200"><input type="checkbox" className="h-4 w-4 accent-violet-500" checked={allOnPage} onChange={(e) => setPicked((l) => (e.target.checked ? [...new Set([...l, ...pageNos])] : l.filter((x) => !pageNos.includes(x))))} /> Bu sayfadakileri seç</label>
+          <span className="text-vx-muted">{picked.length > 0 ? `${picked.length} sipariş seçili` : 'Test siparişlerini seçip topluca silebilirsiniz'}</span>
+          {picked.length > 0 && <><Btn variant="ghost" onClick={() => setPicked([])}>Seçimi temizle</Btn><Btn variant="danger" onClick={() => removeMany(picked, `${picked.length} sipariş KALICI olarak silinsin mi?\n\nBu işlem geri alınamaz; silinen siparişlerin özeti İşlem Kayıtları’na yazılır.`)}><Trash2 className="h-3.5 w-3.5" /> Seçilenleri sil ({picked.length})</Btn></>}
+        </div>
+      )}
+      <ul className="space-y-3">{data && data.orders.map((o) => <OrderRow key={o.orderNo} o={o} onChange={change} selected={picked.includes(o.orderNo)} onSelect={select} onDelete={removeOne} />)}</ul>
       {data && <Pager page={page} total={data.total} perPage={data.perPage} onPage={setPage} />}
       <p className="mt-4 text-[11px] text-slate-500">Bir siparişe tıklayarak müşteri bilgilerini, notunu, durum geçmişini ve sözleşme onay kaydını görebilirsiniz. “Teslim edildi” durumu yorumlardaki “Doğrulanmış müşteri” rozetine yansır; durum değişiklikleri müşterinin “Siparişlerim” sayfasındaki zaman çizelgesinde görünür.</p>
     </Card>
@@ -173,7 +202,7 @@ const REVIEW_STATUS = { pending: ['Onay bekliyor', 'amber'], approved: ['Yayınd
 export function Reviews() {
   const { refreshCounts } = useAdmin()
   const [status, setStatus] = useState('pending')
-  const { data, loading, reload } = useLoad(() => admin.reviews(status), [status])
+  const { data, loading, reload } = useLoad(() => admin.reviews(status), [status], ['review'])
   const [toast, push] = useToast()
 
   async function set(id, v) {
@@ -242,7 +271,7 @@ export function Customers() {
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
-  const { data, loading, reload } = useLoad(() => admin.users({ page, status, q: applied }), [page, status, applied])
+  const { data, loading, reload } = useLoad(() => admin.users({ page, status, q: applied }), [page, status, applied], ['user', 'order'])
   const [toast, push] = useToast()
 
   async function block(u) {

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, LifeBuoy, Plus, MessageCircle, ChevronRight } from 'lucide-react'
 import Button from '../Button.jsx'
 import TicketThread, { StatusChip } from '../TicketThread.jsx'
 import { api } from '../../lib/api.js'
+import { useApp } from '../../context/AppContext.jsx'
 import { siteConfig } from '../../config/siteConfig.js'
 
 const { routes } = siteConfig
@@ -16,13 +17,24 @@ export default function TicketsTab() {
   const [sel, setSel] = useState('')
   const [filter, setFilter] = useState('all')
 
+  const { live } = useApp()
+  const selRef = useRef('')
+  selRef.current = sel
   useEffect(() => {
     let alive = true
-    api.myTickets().then((d) => alive && setTickets(d.tickets)).catch(() => alive && setTickets([]))
+    api.myTickets().then((d) => {
+      if (!alive) return
+      // açık konuşmaya yeni yanıt geldiyse anında okundu işaretle
+      const cur = d.tickets.find((t) => t.ticketNo === selRef.current)
+      if (cur && cur.unread) {
+        api.readTicket(cur.ticketNo).catch(() => {})
+        setTickets(d.tickets.map((t) => (t.ticketNo === cur.ticketNo ? { ...t, unread: false } : t)))
+      } else setTickets(d.tickets)
+    }).catch(() => alive && setTickets((t) => t || []))
     return () => {
       alive = false
     }
-  }, [])
+  }, [live.ticket])
 
   function open(t) {
     setSel(t.ticketNo)

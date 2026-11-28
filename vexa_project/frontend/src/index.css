@@ -880,3 +880,6 @@ input:focus, textarea:focus, select:focus {
     radial-gradient(ellipse at 50% 100%, rgba(74, 42, 125, .24), transparent 56%),
     linear-gradient(145deg, #100b1b 0%, #171026 48%, #0d0b15 100%);
 }
+
+/* canlı bildirim balonu: süre çubuğu */
+@keyframes vxshrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }

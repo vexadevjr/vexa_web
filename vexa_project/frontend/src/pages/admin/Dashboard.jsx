@@ -180,7 +180,7 @@ function VisitorTable({ range }) {
 export default function Dashboard() {
   const { goTo } = useAdmin()
   const [range, setRange] = useState('week')
-  const { data: ov } = useLoad(() => admin.overview(), [])
+  const { data: ov } = useLoad(() => admin.overview(), [], ['order', 'ticket', 'review', 'user'])
   const { data, error, loading } = useLoad(() => admin.analytics(range), [range])
 
   const stats = useMemo(() => {

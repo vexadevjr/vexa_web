@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { Menu, ShoppingCart, Bell, Search, X, Trash2, ArrowRight, PackageOpen, Check, ShieldCheck, Lock, AlertTriangle, LifeBuoy, Package } from 'lucide-react'
+import { Menu, ShoppingCart, Bell, Search, X, Trash2, ArrowRight, PackageOpen, Check, ShieldCheck, Lock, AlertTriangle, LifeBuoy, Package, Clock, Undo2 } from 'lucide-react'
 import { siteConfig } from '../config/siteConfig.js'
 import UserMenu from './UserMenu.jsx'
 import SearchBox from './SearchBox.jsx'
@@ -10,7 +10,7 @@ import vLogo from '../assets/vexstar-logo.png'
 import { useApp } from '../context/AppContext.jsx'
 import FitImage from './FitImage.jsx'
 import { api } from '../lib/api.js'
-import { formatPrice, discountedTotalFor, totalFor, termsOf, termLabel, discountInfo, productPath } from '../lib/format.js'
+import { formatPrice, discountedTotalFor, totalFor, termsOf, termLabel, discountInfo, productPath, deliveryLabel } from '../lib/format.js'
 import { useSite } from '../context/SiteContext.jsx'
 import { useEffect, useRef } from 'react'
 
@@ -35,9 +35,17 @@ function useCartRows() {
 }
 
 function CartDrawer() {
-  const { cartOpen, closeCart, removeFromCart, clearCart, setCartTerm, checkoutCart } = useApp()
-  const { termDiscounts = {} } = useSite()
+  const { cartOpen, closeCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, checkoutCart, cart } = useApp()
   const rows = useCartRows()
+  const [off, setOff] = useState([]) // seçimi kaldırılan satırlar (varsayılan: hepsi seçili)
+  const [undo, setUndo] = useState(null) // { items, text }
+  useEffect(() => {
+    if (!undo) return undefined
+    const t = setTimeout(() => setUndo(null), 7000)
+    return () => clearTimeout(t)
+  }, [undo])
+  const removeOne = (item) => { removeFromCart(item.key); setUndo({ items: [item], text: 'Ürün sepetten çıkarıldı' }) }
+  const clearAll = () => { const all = cart.slice(); clearCart(); setUndo({ items: all, text: 'Sepet temizlendi' }) }
   useEffect(() => {
     if (!cartOpen) return undefined
     const prev = document.body.style.overflow
@@ -48,7 +56,9 @@ function CartDrawer() {
   }, [cartOpen, closeCart])
   if (!cartOpen) return null
 
-  const valid = rows.filter((r) => r.ok)
+  const valid = rows.filter((r) => r.ok && !off.includes(r.item.key))
+  const selectable = rows.filter((r) => r.ok)
+  const allOn = selectable.length > 0 && valid.length === selectable.length
   const listSum = valid.reduce((a, r) => a + r.list, 0)
   const totalSum = valid.reduce((a, r) => a + r.total, 0)
   const saving = Math.max(0, Math.round((listSum - totalSum) * 100) / 100)
@@ -60,7 +70,7 @@ function CartDrawer() {
         <div className="flex items-center justify-between border-b border-vx-line px-5 py-4">
           <div>
             <div className="text-[17px] font-bold text-white">Sepetim <span className="font-medium text-vx-muted">({rows.length} ürün)</span></div>
-            {rows.length > 0 && <button onClick={clearCart} className="mt-0.5 text-[12px] font-semibold text-vx-muted hover:text-rose-300">Sepeti temizle</button>}
+            {rows.length > 0 && <button onClick={clearAll} className="mt-0.5 text-[12px] font-semibold text-vx-muted hover:text-rose-300">Sepeti temizle</button>}
           </div>
           <button onClick={closeCart} aria-label="Sepeti kapat" className="grid h-10 w-10 place-items-center rounded-xl border border-vx-line bg-vx-card text-white hover:bg-vx-line"><X className="h-5 w-5" /></button>
         </div>
@@ -74,21 +84,29 @@ function CartDrawer() {
           </div>
         ) : (
           <>
+            {selectable.length > 1 && (
+              <div className="flex items-center justify-between border-b border-vx-line bg-vx-card/50 px-5 py-2.5 text-[12.5px]">
+                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-zinc-200"><input type="checkbox" className="h-4 w-4 accent-violet-500" checked={allOn} onChange={(e) => setOff(e.target.checked ? [] : selectable.map((r) => r.item.key))} /> Tümünü seç</label>
+                <span className="text-vx-muted">{valid.length}/{selectable.length} ürün seçili</span>
+              </div>
+            )}
             <ul className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
               {rows.map(({ item, p, m, ok, unavailable, badTerm, list, old, total, termPct }) => {
                 const cover = (p.images || [])[0]
                 return (
                   <li key={item.key} className={`rounded-2xl border p-3 ${ok ? 'border-vx-line bg-vx-card' : 'border-amber-500/40 bg-amber-500/5'}`}>
                     <div className="flex gap-3">
+                      {selectable.length > 1 && <input type="checkbox" disabled={!ok} aria-label={`${p.name} siparişe dahil`} checked={ok && !off.includes(item.key)} onChange={(e) => setOff((l) => (e.target.checked ? l.filter((x) => x !== item.key) : [...l, item.key]))} className="mt-1 h-4 w-4 shrink-0 accent-violet-500" />}
                       <Link to={productPath(p)} onClick={closeCart} className="block h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-vx-line bg-vx-surface">
                         {cover ? <FitImage src={cover} alt={p.name} className="h-full w-full" /> : <span className="grid h-full w-full place-items-center bg-gradient-to-br from-vx-accent/30 to-vx-surface text-xl font-black text-white/60">{(p.name || '?').slice(0, 1)}</span>}
                       </Link>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <Link to={productPath(p)} onClick={closeCart} className="line-clamp-2 text-[14px] font-semibold leading-snug text-white hover:text-vx-accent-soft">{p.name}</Link>
-                          <button onClick={() => removeFromCart(item.key)} aria-label={`${p.name} ürününü sepetten çıkar`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-vx-muted hover:bg-rose-500/10 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>
+                          <button onClick={() => removeOne(item)} aria-label={`${p.name} ürününü sepetten çıkar`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-vx-muted hover:bg-rose-500/10 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>
                         </div>
                         <div className="mt-0.5 text-[12px] text-vx-muted">{p.subCategory || 'Hizmet'}{!m && p.period ? ` · ${p.period}` : ''}</div>
+                        {ok && <div className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><Clock className="h-3 w-3" /> Teslim: {deliveryLabel(p)}</div>}
                       </div>
                     </div>
 
@@ -119,15 +137,21 @@ function CartDrawer() {
               })}
             </ul>
 
+            {undo && (
+              <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-3 rounded-xl border border-vx-line bg-vx-card px-4 py-2.5 text-[12.5px] text-zinc-200">
+                <span>{undo.text}</span>
+                <button onClick={() => { restoreCartItems(undo.items); setUndo(null) }} className="inline-flex items-center gap-1 font-bold text-vx-accent-text hover:text-white"><Undo2 className="h-3.5 w-3.5" /> Geri al</button>
+              </div>
+            )}
             <div className="border-t border-vx-line bg-vx-card px-5 pb-5 pt-4" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
               <div className="space-y-1.5 text-[13px]">
-                <div className="flex justify-between text-vx-muted"><span>Ürünlerin toplamı</span><span className="tabular-nums">{formatPrice(listSum)}</span></div>
+                <div className="flex justify-between text-vx-muted"><span>Seçili ürünlerin toplamı</span><span className="tabular-nums">{formatPrice(listSum)}</span></div>
                 {saving > 0 && <div className="flex justify-between font-semibold text-emerald-400"><span>Toplam indirim</span><span className="tabular-nums">−{formatPrice(saving)}</span></div>}
                 <div className="flex items-baseline justify-between pt-1.5"><span className="text-[14px] font-semibold text-white">Ödenecek tutar</span><span className="text-[24px] font-black tabular-nums text-white">{formatPrice(totalSum)}</span></div>
               </div>
               {saving > 0 && <div className="mt-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-center text-[12px] font-semibold text-emerald-300">Bu sepette {formatPrice(saving)} tasarruf ediyorsunuz</div>}
               <button disabled={!valid.length} onClick={() => checkoutCart(valid.map((r) => r.item))} className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-500 to-violet-700 text-[15px] font-bold text-white ring-1 ring-inset ring-white/20 transition hover:from-violet-400 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-50">
-                <Lock className="h-4 w-4" /> Sepeti Onayla ({valid.length}) <ArrowRight className="h-4 w-4" />
+                <Lock className="h-4 w-4" /> {valid.length ? `Seçilenleri Onayla (${valid.length})` : 'Ürün seçin'} <ArrowRight className="h-4 w-4" />
               </button>
               {valid.length > 1 && <p className="mt-2 text-center text-[11.5px] text-vx-muted">Sepetinizdeki {valid.length} hizmet tek ekranda, tek onayla sipariş edilir.</p>}
               <p className="mt-1.5 flex items-center justify-center gap-1.5 text-[11.5px] text-vx-muted"><ShieldCheck className="h-3.5 w-3.5" /> Bu adımda ödeme alınmaz · İş başlamadan ücretsiz iptal</p>
@@ -170,7 +194,7 @@ function CartToast() {
 }
 
 
-// ───────── Bildirimler: gerçek hesap verisi (sipariş durum değişiklikleri + destek yanıtları) ─────────
+// ───────── Bildirimler: gerçek hesap verisi (sipariş durum değişiklikleri + destek yanıtları), canlı güncellenir ─────────
 const ORDER_NOTE = {
   yeni: 'Siparişiniz alındı',
   onaylandi: 'Siparişiniz onaylandı',
@@ -178,8 +202,15 @@ const ORDER_NOTE = {
   'teslim-edildi': 'Siparişiniz teslim edildi',
   iptal: 'Sipariş iptal edildi',
 }
-const seenKey = (uid) => `vexstar_notif_seen_${uid}`
-const readSeen = (uid) => { try { return Number(localStorage.getItem(seenKey(uid))) || 0 } catch { return 0 } }
+const storeKey = (uid) => `vexstar_notif_${uid}`
+function readStore(uid) {
+  try {
+    const v = JSON.parse(localStorage.getItem(storeKey(uid)))
+    if (v && typeof v.base === 'number' && Array.isArray(v.ids)) return v
+  } catch { /* yok */ }
+  return { base: Date.now(), ids: [] } // ilk kullanımda eski geçmiş "yeni" sayılmaz
+}
+const writeStore = (uid, v) => { try { localStorage.setItem(storeKey(uid), JSON.stringify(v)) } catch { /* depolama yok */ } }
 const ago = (t) => {
   const m = Math.max(1, Math.round((Date.now() - t) / 60000))
   if (m < 60) return `${m} dk önce`
@@ -187,12 +218,23 @@ const ago = (t) => {
   if (h < 24) return `${h} saat önce`
   return new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })
 }
+const dayGroup = (t) => {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0)
+  if (t >= d0.getTime()) return 'Bugün'
+  return t >= d0.getTime() - 86400000 ? 'Dün' : 'Daha önce'
+}
+const TONE_CLS = { emerald: 'bg-emerald-500/15 text-emerald-300', rose: 'bg-rose-500/15 text-rose-300', sky: 'bg-sky-500/15 text-sky-300', violet: 'bg-vx-accent/20 text-vx-accent-soft' }
 
-function useNotifications(user) {
+function useNotifications(user, live) {
   const uid = user && user.id
   const [items, setItems] = useState([])
-  const [seen, setSeen] = useState(0)
-  useEffect(() => { setSeen(uid ? readSeen(uid) : 0) }, [uid])
+  const [store, setStore] = useState({ base: Date.now(), ids: [] })
+  useEffect(() => {
+    if (!uid) return
+    const st = readStore(uid)
+    writeStore(uid, st)
+    setStore(st)
+  }, [uid])
   useEffect(() => {
     if (!uid) { setItems([]); return undefined }
     let alive = true
@@ -217,30 +259,62 @@ function useNotifications(user) {
           }
         }
         const cut = Date.now() - 30 * 86400000
-        setItems(list.filter((n) => n.at > cut).sort((a, b) => b.at - a.at).slice(0, 12))
+        setItems(list.filter((n) => n.at > cut).sort((a, b) => b.at - a.at).slice(0, 30))
       })
     }
     load()
-    const id = setInterval(load, 60000)
+    const id = setInterval(load, 120000) // canlı akış kopsa bile yedek yenileme
     return () => { alive = false; clearInterval(id) }
-  }, [uid])
-  const isUnread = (n) => n.forceUnread || n.at > seen
-  const markSeen = () => {
-    const now = Date.now()
-    try { localStorage.setItem(seenKey(uid), String(now)) } catch { /* storage unavailable */ }
-    setSeen(now)
-  }
-  return { items, unread: items.filter(isUnread).length, isUnread, markSeen }
+  }, [uid, live.order, live.ticket])
+  const isUnread = (n) => !store.ids.includes(n.id) && (Boolean(n.forceUnread) || n.at > store.base)
+  const save = (next) => { setStore(next); if (uid) writeStore(uid, next) }
+  const markRead = (id) => { if (!store.ids.includes(id)) save({ ...store, ids: [...store.ids, id].slice(-300) }) }
+  const markAll = () => save({ ...store, ids: [...new Set([...store.ids, ...items.map((n) => n.id)])].slice(-300) })
+  return { items, unread: items.filter(isUnread).length, isUnread, markRead, markAll }
+}
+
+// Canlı bildirim balonu: sipariş durumu / destek yanıtı olduğunda sayfada anında görünür
+function LiveToast({ offset }) {
+  const { liveEvent } = useApp()
+  const { routes } = useSite()
+  const navigate = useNavigate()
+  const [toast, setToast] = useState(null)
+  useEffect(() => {
+    const e = liveEvent
+    if (!e) return undefined
+    let n = null
+    if (e.type === 'order' && e.action === 'status' && ORDER_NOTE[e.status]) n = { title: ORDER_NOTE[e.status], text: e.label, to: routes.orders, kind: 'order', tone: e.status === 'iptal' ? 'rose' : e.status === 'teslim-edildi' ? 'emerald' : 'violet' }
+    else if (e.type === 'ticket' && e.action === 'reply') n = { title: 'Destek talebinize yanıt geldi', text: e.label, to: routes.tickets, kind: 'ticket', tone: 'sky' }
+    else if (e.type === 'ticket' && e.action === 'status' && e.status === 'kapali') n = { title: 'Destek talebiniz kapatıldı', text: e.label, to: routes.tickets, kind: 'ticket', tone: 'violet' }
+    if (!n) return undefined
+    setToast({ ...n, key: e.id })
+    const t = setTimeout(() => setToast(null), 6500)
+    return () => clearTimeout(t)
+  }, [liveEvent, routes])
+  if (!toast) return null
+  const Icon = toast.kind === 'ticket' ? LifeBuoy : Package
+  return createPortal(
+    <div role="status" className={`fixed right-3 sm:right-6 z-[55] w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-vx-line bg-vx-card shadow-2xl shadow-black/60 ${offset ? 'top-[220px]' : 'top-[84px]'}`}>
+      <button type="button" onClick={() => { setToast(null); navigate(toast.to) }} className="flex w-full items-center gap-3 p-3.5 text-left transition-colors hover:bg-vx-surface">
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${TONE_CLS[toast.tone]}`}><Icon className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-white">{toast.title}</span><span className="block truncate text-[12px] text-vx-muted">{toast.text}</span></span>
+        <span className="text-[11px] font-semibold text-vx-accent-text">Görüntüle</span>
+      </button>
+      <span className="block h-0.5 origin-left animate-[vxshrink_6.5s_linear_forwards] bg-vx-accent" />
+    </div>,
+    document.body
+  )
 }
 
 export default function Header({ onMenu }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [activePanel, setActivePanel] = useState(null)
   const panelRef = useRef(null)
-  const { cart, cartOpen, openCart, user, openAuth } = useApp()
+  const { cart, cartOpen, openCart, user, openAuth, live, cartToast } = useApp()
   const { routes } = useSite()
   const navigate = useNavigate()
-  const notif = useNotifications(user)
+  const notif = useNotifications(user, live)
+  const [filter, setFilter] = useState('all')
   const ann = useActiveAnnouncement()
   useEffect(() => {
     if (!activePanel) return undefined
@@ -279,43 +353,67 @@ export default function Header({ onMenu }) {
               <ShoppingCart className="h-[19px] w-[19px]" />
               {cartCount > 0 && <span className="absolute -right-1.5 -top-1.5 grid min-w-[19px] h-[19px] place-items-center rounded-full border-2 border-vx-bg bg-vx-accent px-1 text-[10px] font-bold text-white">{cartCount > 99 ? '99+' : cartCount}</span>}
             </button>
-            <button onClick={() => { if (activePanel === 'notifications') notif.markSeen(); setActivePanel(activePanel === 'notifications' ? null : 'notifications') }} aria-label="Bildirimler" aria-expanded={activePanel === 'notifications'} className={`relative grid h-11 w-11 place-items-center rounded-xl border transition-colors ${activePanel === 'notifications' ? 'border-vx-accent-text/60 bg-vx-card text-white' : 'border-vx-line bg-vx-surface text-vx-accent-soft hover:border-vx-accent-text/50 hover:bg-vx-card'}`}>
+            <button onClick={() => { setActivePanel(activePanel === 'notifications' ? null : 'notifications') }} aria-label="Bildirimler" aria-expanded={activePanel === 'notifications'} className={`relative grid h-11 w-11 place-items-center rounded-xl border transition-colors ${activePanel === 'notifications' ? 'border-vx-accent-text/60 bg-vx-card text-white' : 'border-vx-line bg-vx-surface text-vx-accent-soft hover:border-vx-accent-text/50 hover:bg-vx-card'}`}>
               <Bell className="h-[19px] w-[19px]" />
-              {notif.unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid min-w-[19px] h-[19px] place-items-center rounded-full border-2 border-vx-bg bg-rose-500 px-1 text-[10px] font-bold text-white">{notif.unread > 9 ? '9+' : notif.unread}</span>}
+              {notif.unread > 0 && <><span aria-hidden="true" className="absolute -right-1.5 -top-1.5 h-[19px] min-w-[19px] animate-ping rounded-full bg-rose-500/60" /><span className="absolute -right-1.5 -top-1.5 grid min-w-[19px] h-[19px] place-items-center rounded-full border-2 border-vx-bg bg-rose-500 px-1 text-[10px] font-bold text-white">{notif.unread > 9 ? '9+' : notif.unread}</span></>}
             </button>
-            {activePanel === 'notifications' && (
-              <div className="absolute right-0 top-[54px] z-50 w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-vx-line bg-vx-card shadow-2xl shadow-black/50">
-                <div className="flex items-center justify-between border-b border-vx-line px-4 py-3">
-                  <div><div className="text-sm font-bold text-white">Bildirimler</div><div className="mt-0.5 text-[11px] text-vx-muted">Sipariş ve destek güncellemeleriniz</div></div>
-                  {notif.unread > 0 && <button onClick={notif.markSeen} className="text-[11px] font-semibold text-vx-accent-text hover:text-white">Tümünü okundu say</button>}
+            {activePanel === 'notifications' && (() => {
+              const list = notif.items.filter((n) => filter === 'all' || n.kind === filter)
+              const groups = ['Bugün', 'Dün', 'Daha önce'].map((g) => [g, list.filter((n) => dayGroup(n.at) === g)]).filter(([, l]) => l.length)
+              const cnt = (k) => notif.items.filter((n) => (k === 'all' || n.kind === k) && notif.isUnread(n)).length
+              return (
+                <div className="absolute right-0 top-[54px] z-50 w-[min(94vw,400px)] overflow-hidden rounded-2xl border border-vx-line bg-vx-card shadow-2xl shadow-black/50">
+                  <div className="flex items-center justify-between border-b border-vx-line px-4 py-3">
+                    <div><div className="text-sm font-bold text-white">Bildirimler</div><div className="mt-0.5 text-[11px] text-vx-muted">{user ? (notif.unread > 0 ? `${notif.unread} okunmamış bildirim` : 'Hepsini okudunuz') : 'Sipariş ve destek güncellemeleriniz'}</div></div>
+                    {notif.unread > 0 && <button onClick={notif.markAll} className="inline-flex items-center gap-1 text-[11px] font-semibold text-vx-accent-text hover:text-white"><Check className="h-3.5 w-3.5" /> Tümünü okundu say</button>}
+                  </div>
+                  {!user ? (
+                    <div className="flex flex-col items-center px-5 py-8 text-center"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-vx-surface text-vx-accent-text"><Bell className="h-6 w-6" /></span><div className="mt-3 text-sm font-semibold text-white">Bildirimleri görmek için giriş yapın</div><p className="mt-1 text-xs text-vx-muted">Sipariş durumu ve destek yanıtları anında burada görünür.</p><button onClick={() => { setActivePanel(null); openAuth('login') }} className="mt-4 h-10 rounded-xl bg-vx-accent px-5 text-[13px] font-bold text-white hover:bg-vx-accent-hover">Giriş Yap</button></div>
+                  ) : (
+                    <>
+                      <div className="flex gap-1.5 border-b border-vx-line px-3 py-2.5" role="tablist" aria-label="Bildirim türü">
+                        {[['all', 'Tümü'], ['order', 'Siparişler'], ['ticket', 'Destek']].map(([k, l]) => (
+                          <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold transition-colors ${filter === k ? 'bg-vx-accent text-white' : 'text-vx-muted hover:bg-vx-surface hover:text-white'}`}>{l}{cnt(k) > 0 && <span className={`grid h-4 min-w-[16px] place-items-center rounded-full px-1 text-[10px] font-bold ${filter === k ? 'bg-white/25' : 'bg-rose-500 text-white'}`}>{cnt(k)}</span>}</button>
+                        ))}
+                      </div>
+                      {list.length === 0 ? (
+                        <div className="flex flex-col items-center px-5 py-9 text-center"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-vx-surface text-vx-accent-text"><Bell className="h-6 w-6" /></span><div className="mt-3 text-sm font-semibold text-white">Bu kategoride bildirim yok</div><p className="mt-1 text-xs text-vx-muted">Sipariş durumu ve destek yanıtları burada görünür.</p></div>
+                      ) : (
+                        <div className="max-h-[400px] overflow-y-auto">
+                          {groups.map(([g, l]) => (
+                            <div key={g}>
+                              <div className="sticky top-0 z-10 bg-vx-card/95 px-4 py-1.5 text-[10.5px] font-bold uppercase tracking-[.14em] text-vx-muted backdrop-blur">{g}</div>
+                              <ul className="divide-y divide-vx-line">
+                                {l.map((n) => {
+                                  const Icon = n.kind === 'ticket' ? LifeBuoy : Package
+                                  const un = notif.isUnread(n)
+                                  return (
+                                    <li key={n.id}>
+                                      <button onClick={() => { notif.markRead(n.id); setActivePanel(null); navigate(n.kind === 'ticket' ? routes.tickets : routes.orders) }} className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-vx-surface ${un ? 'bg-vx-accent/5' : ''}`}>
+                                        <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${TONE_CLS[n.tone] || TONE_CLS.violet}`}><Icon className="h-[18px] w-[18px]" /></span>
+                                        <span className="min-w-0 flex-1">
+                                          <span className="flex items-center gap-2"><span className={`truncate text-[13px] ${un ? 'font-bold text-white' : 'font-medium text-zinc-300'}`}>{n.title}</span>{un && <i className="h-2 w-2 shrink-0 rounded-full bg-rose-500" aria-label="Okunmamış" />}</span>
+                                          <span className="block truncate text-[12px] text-vx-muted">{n.text}</span>
+                                          <span className="mt-0.5 block text-[11px] text-zinc-500">{ago(n.at)}</span>
+                                        </span>
+                                      </button>
+                                    </li>
+                                  )
+                                })}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 divide-x divide-vx-line border-t border-vx-line text-[12.5px] font-semibold">
+                        <button onClick={() => { setActivePanel(null); navigate(routes.orders) }} className="h-11 text-vx-accent-text transition-colors hover:bg-vx-surface hover:text-white">Siparişlerim</button>
+                        <button onClick={() => { setActivePanel(null); navigate(routes.tickets) }} className="h-11 text-vx-accent-text transition-colors hover:bg-vx-surface hover:text-white">Destek taleplerim</button>
+                      </div>
+                    </>
+                  )}
                 </div>
-                {!user ? (
-                  <div className="flex flex-col items-center px-5 py-8 text-center"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-vx-surface text-vx-accent-text"><Bell className="h-6 w-6" /></span><div className="mt-3 text-sm font-semibold text-white">Bildirimleri görmek için giriş yapın</div><button onClick={() => { setActivePanel(null); openAuth('login') }} className="mt-4 h-10 rounded-xl bg-vx-accent px-5 text-[13px] font-bold text-white hover:bg-vx-accent-hover">Giriş Yap</button></div>
-                ) : notif.items.length === 0 ? (
-                  <div className="flex flex-col items-center px-5 py-8 text-center"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-vx-surface text-vx-accent-text"><Bell className="h-6 w-6" /></span><div className="mt-3 text-sm font-semibold text-white">Şimdilik bildiriminiz yok</div><p className="mt-1 text-xs text-vx-muted">Sipariş durumu ve destek yanıtları burada görünür.</p></div>
-                ) : (
-                  <ul className="max-h-[380px] divide-y divide-vx-line overflow-y-auto">
-                    {notif.items.map((n) => {
-                      const Icon = n.kind === 'ticket' ? LifeBuoy : Package
-                      const un = notif.isUnread(n)
-                      const tone = n.tone === 'emerald' ? 'bg-emerald-500/15 text-emerald-300' : n.tone === 'rose' ? 'bg-rose-500/15 text-rose-300' : n.tone === 'sky' ? 'bg-sky-500/15 text-sky-300' : 'bg-vx-accent/20 text-vx-accent-soft'
-                      return (
-                        <li key={n.id}>
-                          <button onClick={() => { notif.markSeen(); setActivePanel(null); navigate(n.kind === 'ticket' ? routes.tickets : routes.orders) }} className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-vx-surface ${un ? 'bg-vx-accent/5' : ''}`}>
-                            <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-center gap-2"><span className="truncate text-[13px] font-semibold text-white">{n.title}</span>{un && <i className="h-2 w-2 shrink-0 rounded-full bg-rose-500" aria-label="Yeni" />}</span>
-                              <span className="block truncate text-[12px] text-vx-muted">{n.text}</span>
-                              <span className="mt-0.5 block text-[11px] text-zinc-500">{ago(n.at)}</span>
-                            </span>
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </div>
-            )}
+              )
+            })()}
           </div>
           <UserMenu />
         </div>
@@ -329,6 +427,7 @@ export default function Header({ onMenu }) {
         </div>
       )}
       <CartToast />
+      <LiveToast offset={Boolean(cartToast)} />
       <CartDrawer />
     </header>
   )

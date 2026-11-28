@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from 'react'
 import { api, tokenStore } from '../lib/api.js'
+import { liveUser } from '../lib/live.js'
 
 const AppContext = createContext(null)
 const USER_KEY = 'vexstar_user'
@@ -33,6 +34,8 @@ export const useApp = () => useContext(AppContext)
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(readUser)
+  const [live, setLive] = useState({ order: 0, ticket: 0 }) // sayaçlar: değişince ilgili sayfalar veriyi yeniler
+  const [liveEvent, setLiveEvent] = useState(null) // son canlı olay (bildirim balonu için)
   const [checking, setChecking] = useState(() => Boolean(tokenStore.get()) && !readUser())
   const [authOpen, setAuthOpen] = useState(false)
   const [authTab, setAuthTab] = useState('login')
@@ -76,6 +79,7 @@ export function AppProvider({ children }) {
     setCartToast({ id: Date.now(), kind: exists ? 'exists' : 'added', name: product.name, image: (product.images || [])[0] || '' })
   }, [])
   const removeFromCart = useCallback((key) => setCart((items) => items.filter((item) => item.key !== key)), [])
+  const restoreCartItems = useCallback((list) => setCart((items) => { const have = new Set(items.map((i) => i.key)); return [...items, ...list.filter((i) => !have.has(i.key))] }), [])
   const clearCart = useCallback(() => setCart([]), [])
   // abonelik süresini sepette değiştir; aynı ürün+süre zaten varsa satırlar birleşir
   const setCartTerm = useCallback((key, months) => {
@@ -91,6 +95,18 @@ export function AppProvider({ children }) {
   const openCart = useCallback(() => { setCartToast(null); setCartOpen(true) }, [])
   const closeCart = useCallback(() => setCartOpen(false), [])
   const dismissCartToast = useCallback(() => setCartToast(null), [])
+
+  // Anlık güncelleme: oturum açıkken sunucudan sipariş / destek olayları gelir, F5 gerekmez
+  const uid = user && user.id
+  useEffect(() => {
+    const token = tokenStore.get()
+    if (!uid || !token) return undefined
+    return liveUser(token, (type, d) => {
+      if (type !== 'order' && type !== 'ticket' && type !== 'sync') return
+      setLive((l) => ({ order: l.order + (type === 'ticket' ? 0 : 1), ticket: l.ticket + (type === 'order' ? 0 : 1) }))
+      if (type !== 'sync') setLiveEvent({ ...d, type, id: `${type}-${d.id || ''}-${d.at || Date.now()}` })
+    })
+  }, [uid])
 
   const finishAuth = useCallback((data) => {
     tokenStore.set(data.token)
@@ -185,10 +201,10 @@ export function AppProvider({ children }) {
     () => ({
       user, setUser, checking, login, register, logout,
       authOpen, authTab, authNotice, openAuth, closeAuth,
-      orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart,
+      orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, live, liveEvent,
       setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey,
     }),
-    [user, setUser, checking, login, register, logout, authOpen, authTab, authNotice, openAuth, closeAuth, orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey]
+    [user, setUser, checking, login, register, logout, authOpen, authTab, authNotice, openAuth, closeAuth, orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey, live, liveEvent]
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

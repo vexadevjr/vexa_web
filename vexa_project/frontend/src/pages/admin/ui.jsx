@@ -112,8 +112,10 @@ export function Pager({ page, total, perPage, onPage }) {
 export const Empty = ({ children }) => <p className="py-8 text-center text-[13px] text-vx-muted">{children}</p>
 
 // loads data on mount / when deps change; an expired admin session sends the user back to the login form
-export function useLoad(fn, deps = []) {
-  const { authLost } = useAdmin()
+// watch: canlı olay türleri ('order', 'ticket', 'review', 'user'); biri geldiğinde veri sessizce yeniden yüklenir
+export function useLoad(fn, deps = [], watch = []) {
+  const { authLost, events = {} } = useAdmin()
+  const ticks = watch.map((k) => events[k] || 0)
   const [state, setState] = useState({ data: null, error: '', loading: true })
   const fnRef = useRef(fn)
   fnRef.current = fn
@@ -130,7 +132,7 @@ export function useLoad(fn, deps = []) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     run()
-  }, [run, ...deps])
+  }, [run, ...deps, ...ticks])
   return { ...state, reload: run }
 }
 

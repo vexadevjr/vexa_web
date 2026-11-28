@@ -51,7 +51,7 @@ function SectionHead({ title, action }) {
 }
 
 function ProfileTab() {
-  const { user, cart, openCart } = useApp()
+  const { user, cart, openCart, live } = useApp()
   const [orders, setOrders] = useState(null)
   const [tickets, setTickets] = useState(null)
   useEffect(() => {
@@ -59,7 +59,7 @@ function ProfileTab() {
     api.myOrders().then((d) => alive && setOrders(d.orders || [])).catch(() => alive && setOrders([]))
     api.myTickets().then((d) => alive && setTickets(d.tickets || [])).catch(() => alive && setTickets([]))
     return () => { alive = false }
-  }, [])
+  }, [live.order, live.ticket])
 
   const active = orders ? orders.filter((o) => o.status !== 'teslim-edildi' && o.status !== 'iptal').length : null
   const spent = orders ? orders.filter((o) => o.status !== 'iptal').reduce((a, o) => a + (Number(o.price) || 0), 0) : null

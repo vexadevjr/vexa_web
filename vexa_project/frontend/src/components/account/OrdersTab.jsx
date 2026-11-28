@@ -5,6 +5,7 @@ import Button from '../Button.jsx'
 import Modal from '../Modal.jsx'
 import { inputCls } from '../Field.jsx'
 import { api } from '../../lib/api.js'
+import { useApp } from '../../context/AppContext.jsx'
 import { siteConfig } from '../../config/siteConfig.js'
 import { formatPrice, termLabel } from '../../lib/format.js'
 
@@ -178,17 +179,21 @@ export default function OrdersTab() {
   const [filter, setFilter] = useState('active')
   const [cancelling, setCancelling] = useState(null)
 
+  const { live } = useApp()
+  const [first, setFirst] = useState(true)
   useEffect(() => {
     let alive = true
     api.myOrders().then((d) => {
       if (!alive) return
       setOrders(d.orders)
-      if (!d.orders.some((o) => group(o.status) === 'active')) setFilter('all')
+      if (first && !d.orders.some((o) => group(o.status) === 'active')) setFilter('all')
+      setFirst(false)
     }).catch((e) => alive && setError(e.message))
     return () => {
       alive = false
     }
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.order])
 
   if (error) return <p className="text-[14px] text-rose-400">{error}</p>
   if (!orders) return <p className="text-[14px] text-vx-muted">Yükleniyor…</p>

@@ -11,7 +11,7 @@ import OrderFields from './OrderFields.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useSite } from '../context/SiteContext.jsx'
 import { api } from '../lib/api.js'
-import { formatPrice, deliveryLabel, discountInfo, termLabel, termsOf, totalFor, discountedTotalFor } from '../lib/format.js'
+import { formatPrice, deliveryLabel, discountInfo, termLabel, termsOf, totalFor, discountedTotalFor, estimateDelivery } from '../lib/format.js'
 import { validateOrderFields } from '../config/orderFields.js'
 
 const STEPS = ['Sepetim', 'Bilgiler', 'Onay']
@@ -108,6 +108,15 @@ export default function OrderModal({ onClose }) {
 
   const setMonths = (key, m) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, months: m } : l)))
   const dropLine = (key) => setLines((ls) => (ls.length > 1 ? ls.filter((l) => l.key !== key) : ls))
+  // çoklu siparişte: önceki ürünün gizli olmayan bilgilerini (sunucu ID, bot adı, davet bağlantısı...) bu ürüne kopyala
+  const SKIP_COPY = ['botToken', 'botLogo']
+  const canCopy = (r, prev) => Boolean(prev) && (r.p.orderFields || []).some((d) => !SKIP_COPY.includes(d.key) && (extra[prev.key] || {})[d.key])
+  const copyFrom = (r, prev) => setExtra((x) => {
+    const src = x[prev.key] || {}
+    const next = { ...(x[r.key] || {}) }
+    ;(r.p.orderFields || []).forEach((d) => { if (!SKIP_COPY.includes(d.key) && src[d.key]) next[d.key] = src[d.key] })
+    return { ...x, [r.key]: next }
+  })
   const setVal = (key, k, v) => setExtra((x) => ({ ...x, [key]: { ...(x[key] || {}), [k]: v } }))
 
   function validateAll() {
@@ -160,11 +169,16 @@ export default function OrderModal({ onClose }) {
           <ul className="mt-6 divide-y divide-vx-line rounded-xl border border-vx-line bg-vx-surface">
             {placed.map((r) => (
               <li key={r.key} className="flex items-center justify-between gap-4 px-4 py-3">
-                <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-white">{r.p.name}</div><div className="text-[12px] text-vx-muted">{r.terms.length ? termLabel(r.mm) : 'Tek seferlik'}</div></div>
+                <div className="min-w-0"><div className="truncate text-[14px] font-semibold text-white">{r.p.name}</div><div className="text-[12px] text-vx-muted">{r.terms.length ? termLabel(r.mm) : 'Tek seferlik'} · Teslim: {deliveryLabel(r.p)}</div></div>
                 <div className="shrink-0 text-right"><div className="text-[11px] text-vx-muted">Sipariş no</div><div className="font-mono text-[13px] font-bold tracking-wider text-white">{r.result.orderNo}</div></div>
               </li>
             ))}
           </ul>
+          <ol className="mt-5 space-y-2.5 rounded-xl border border-vx-line bg-vx-surface/60 p-4 text-[13px]">
+            {[['Onay', 'Siparişinizi inceleyip onaylıyoruz; durumu “Siparişlerim” sayfasında anlık görürsünüz.'], ['Ödeme bilgisi', 'Onaydan sonra ödeme bilgileri size iletilir. Ödeme yapılmadan iş başlamaz.'], ['Hazırlık ve teslim', 'Çalışma başlar, tamamlanınca teslim edilir ve destek devam eder.']].map(([t, d], i) => (
+              <li key={t} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-vx-accent/20 text-[11px] font-bold text-vx-accent-soft">{i + 1}</span><span><b className="text-white">{t}:</b> <span className="text-vx-muted">{d}</span></span></li>
+            ))}
+          </ol>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button size="sm" onClick={() => { onClose(); navigate(routes.orders) }}><Package className="h-4 w-4" /> Siparişlerime git</Button>
             {links && links.payment && <Button size="sm" href={links.payment} external>Ödeme bilgileri</Button>}
@@ -205,7 +219,7 @@ export default function OrderModal({ onClose }) {
                             <div className="min-w-0"><div className="text-[11px] font-semibold uppercase tracking-wide text-vx-accent-soft">{r.p.subCategory}</div><h3 className="text-[16px] font-bold leading-snug text-white">{r.p.name}</h3></div>
                             {rows.length > 1 && <button onClick={() => dropLine(r.key)} aria-label={`${r.p.name} bu siparişten çıkar`} title="Bu siparişten çıkar (sepette kalır)" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-vx-muted hover:bg-rose-500/10 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>}
                           </div>
-                          <div className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] text-zinc-300"><Clock className="h-3.5 w-3.5 text-vx-accent-text" /> Tahmini teslim: {deliveryLabel(r.p)}</div>
+                          <div className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] text-zinc-300"><Clock className="h-3.5 w-3.5 text-vx-accent-text" /> Tahmini teslim: {deliveryLabel(r.p)}{estimateDelivery(deliveryLabel(r.p)) ? ` · bugün onaylanırsa ${estimateDelivery(deliveryLabel(r.p))}` : ''}</div>
                         </div>
                       </div>
                       {r.ok && r.terms.length > 0 && <div className="mt-4"><div className="mb-2 text-[12px] font-semibold text-vx-muted">Abonelik süresi</div><TermPicker product={r.p} value={r.mm} onChange={(m) => setMonths(r.key, m)} discounts={termDiscounts} /></div>}
@@ -227,7 +241,7 @@ export default function OrderModal({ onClose }) {
               <div className="space-y-5">
                 {pending.map((r, i) => (
                   <section key={r.key} className="rounded-2xl border border-vx-line bg-vx-surface/50 p-4 sm:p-5">
-                    <div className="mb-3 flex items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-vx-accent/20 text-[12px] font-bold text-vx-accent-soft">{i + 1}</span><h3 className="text-[15px] font-bold text-white">{r.p.name}</h3></div>
+                    <div className="mb-3 flex flex-wrap items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-vx-accent/20 text-[12px] font-bold text-vx-accent-soft">{i + 1}</span><h3 className="min-w-0 flex-1 text-[15px] font-bold text-white">{r.p.name}</h3>{canCopy(r, pending[i - 1]) && <button type="button" onClick={() => copyFrom(r, pending[i - 1])} className="h-8 rounded-lg border border-vx-line bg-vx-surface px-3 text-[12px] font-semibold text-vx-accent-text hover:text-white">Önceki ürünün bilgilerini kullan</button>}</div>
                     {r.result && r.result.error && <p role="alert" className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12.5px] text-rose-300">{r.result.error}</p>}
                     {(r.p.orderFields || []).length > 0 ? (
                       <div className="grid grid-cols-1 gap-4"><OrderFields product={r.p} values={extra[r.key] || {}} onChange={(k, v) => setVal(r.key, k, v)} errors={lineErrors[r.key] || {}} /></div>
@@ -270,6 +284,7 @@ export default function OrderModal({ onClose }) {
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-vx-line pt-5">
               {step > 1 ? <Button variant="secondary" onClick={() => setStep(step - 1)} disabled={busy}><ArrowLeft className="h-4 w-4" /> Geri</Button> : <Button variant="secondary" onClick={onClose}>Vazgeç</Button>}
+              <div className="text-right lg:hidden"><div className="text-[11px] text-vx-muted">Ödenecek tutar</div><div className="text-[18px] font-black tabular-nums text-white">{formatPrice(sumTotal)}</div></div>
               {step === 1 && <Button onClick={() => setStep(2)} disabled={!pending.length}>Bilgilere Geç <ArrowRight className="h-4 w-4" /></Button>}
               {step === 2 && <Button onClick={toInfo} disabled={!pending.length}>Siparişi İncele <ArrowRight className="h-4 w-4" /></Button>}
               {step === 3 && <Button onClick={submit} disabled={busy || !pending.length} className="min-w-[210px]">{busy ? 'Siparişler gönderiliyor…' : `Siparişi Tamamla (${pending.length})`}</Button>}
