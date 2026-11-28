@@ -6,6 +6,7 @@ const { optionalAuth, requireAuth } = require('../middleware/auth')
 const { form: formLimiter, auth: authLimiter } = require('../middleware/limiters')
 const { validate, fail, str } = require('../utils/validate')
 const { makeNo } = require('../utils/ids')
+const live = require('../utils/live')
 
 const SUBJECTS = ['Sipariş Hakkında', 'Teknik Destek', 'Fiyat Teklifi', 'Diğer']
 
@@ -41,6 +42,8 @@ router.post('/', requireDb, formLimiter, optionalAuth, async (req, res, next) =>
       user: req.auth ? req.auth.sub : null,
       ...value,
     })
+    live.toAdmin('ticket', { action: 'new', id: ticket.ticketNo, label: `${ticket.subject} · ${ticket.name}` })
+    if (ticket.user) live.toUser(ticket.user, 'ticket', { action: 'new', id: ticket.ticketNo, label: ticket.subject })
     res.status(201).json({ ticketNo: ticket.ticketNo })
   } catch (err) {
     next(err)
@@ -92,6 +95,7 @@ router.post('/reply', requireDb, formLimiter, optionalAuth, async (req, res, nex
     ticket.status = 'acik'
     ticket.unreadByAdmin = true
     await ticket.save()
+    live.toAdmin('ticket', { action: 'reply', id: ticket.ticketNo, label: `${ticket.subject} · ${ticket.name}` })
     res.status(201).json({ ticket: view(ticket) })
   } catch (err) {
     next(err)

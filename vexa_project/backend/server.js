@@ -118,6 +118,7 @@ app.get('/api/status', (req, res) => {
   })
 })
 app.use('/api/products', require('./routes/products'))
+app.use('/api/events', require('./routes/events'))
 app.use('/api/orders', require('./routes/orders'))
 app.use('/api/contact', require('./routes/contact'))
 app.use('/api/auth', require('./routes/auth'))
@@ -127,7 +128,6 @@ app.use('/api/content', require('./routes/content'))
 app.use('/api/track', require('./routes/track'))
 app.use('/api/media', require('./routes/media'))
 app.use('/api/admin', require('./routes/admin'))
-
 
 app.use('/api', (req, res) => {
   res.status(404).json({ status: 'error', message: 'Not found' })

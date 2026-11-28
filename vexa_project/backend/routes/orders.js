@@ -11,6 +11,7 @@ const { parseOrderFields, publicFields } = require('../utils/orderFields')
 const { findProductBySlug } = require('../services/products')
 const { validate, fail, str } = require('../utils/validate')
 const { makeNo } = require('../utils/ids')
+const live = require('../utils/live')
 const Setting = require('../models/Setting')
 
 const rules = {
@@ -52,7 +53,6 @@ router.post('/', requireDb, formLimiter, requireAuth, async (req, res, next) => 
       user: account._id,
       productSlug: product.slug,
       productName: product.name,
-      productImage: Array.isArray(product.images) ? (product.images[0] || '') : '',
       price: finalPrice,
       termMonths: months,
       monthlyPrice: product.price,
@@ -66,6 +66,8 @@ router.post('/', requireDb, formLimiter, requireAuth, async (req, res, next) => 
       legalVersion: '2026-11-14',
     })
 
+    live.toAdmin('order', { action: 'new', id: order.orderNo, label: `${order.productName} · ${order.customer.name}` })
+    live.toUser(account._id, 'order', { action: 'new', id: order.orderNo, label: order.productName, status: order.status })
     res.status(201).json({
       order: {
         orderNo: order.orderNo,
@@ -133,6 +135,8 @@ router.post('/:orderNo/cancel', requireDb, formLimiter, requireAuth, async (req,
     order.fields.forEach((f) => { if (f.secret) f.value = '' })
     order.secretsPurgedAt = new Date()
     await order.save()
+    live.toAdmin('order', { action: 'cancel', id: order.orderNo, label: `${order.productName} · ${order.customer.name}`, status: 'iptal' })
+    live.toUser(req.auth.sub, 'order', { action: 'status', id: order.orderNo, label: order.productName, status: 'iptal' })
     res.json({
       order: {
         orderNo: order.orderNo, productSlug: order.productSlug, productName: order.productName, price: order.price, termMonths: order.termMonths, monthlyPrice: order.monthlyPrice, currency: order.currency,

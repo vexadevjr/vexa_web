@@ -2,7 +2,6 @@
 const router = require('express').Router()
 const Product = require('../models/Product')
 const Order = require('../models/Order')
-const { sendDeliveredPurchaseNotification } = require('../services/discordPurchaseNotification')
 const Message = require('../models/Message')
 const Review = require('../models/Review')
 const Visit = require('../models/Visit')
@@ -22,6 +21,7 @@ const { text, bool, num, arr } = require('../utils/sanitize')
 const { str } = require('../utils/validate')
 const AuditLog = require('../models/AuditLog')
 const audit = require('../services/audit')
+const live = require('../utils/live')
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store')
@@ -64,6 +64,9 @@ router.post('/logout', async (req, res) => {
 router.use(adminAuth.requireAdmin, limiters.admin)
 
 router.get('/me', (req, res) => res.json({ ok: true, email: config.admin.email }))
+
+// canlı akış: yönetici oturumu (çerez) ile bağlanır; sipariş / destek / yorum / müşteri olaylarını anında alır
+router.get('/events', (req, res) => live.open(req, res, { kind: 'admin' }))
 
 router.use(requireDb)
 
@@ -601,6 +604,8 @@ router.post('/tickets/:ticketNo/reply', async (req, res, next) => {
     t.unreadByAdmin = false
     await t.save()
     await audit.record(req, 'destek', 'TALEP_YANIT', `${t.ticketNo} numaralı talebe yanıt verildi`, { talep: t.ticketNo, yanit: audit.clip(body, 400) })
+    live.toUser(t.user, 'ticket', { action: 'reply', id: t.ticketNo, label: t.subject })
+    live.toAdmin('ticket', { action: 'reply-admin', id: t.ticketNo, label: t.subject })
     res.status(201).json({ ok: true, replies: t.replies })
   } catch (err) {
     next(err)
@@ -612,6 +617,9 @@ router.patch('/tickets/:ticketNo', async (req, res, next) => {
     if (!TICKET_STATUS.includes(req.body && req.body.status)) return res.status(400).json({ message: 'Geçersiz durum.' })
     const r = await Message.updateOne({ ticketNo: str(req.params.ticketNo, 40) }, { $set: { status: req.body.status } })
     if (!r.matchedCount) return res.status(404).json({ message: 'Talep bulunamadı.' })
+    const tk = await Message.findOne({ ticketNo: str(req.params.ticketNo, 40) }).select('user subject ticketNo').lean()
+    if (tk) live.toUser(tk.user, 'ticket', { action: 'status', id: tk.ticketNo, label: tk.subject, status: req.body.status })
+    live.toAdmin('ticket', { action: 'status', id: str(req.params.ticketNo, 40) })
     await audit.record(req, 'destek', 'TALEP_DURUM', `${str(req.params.ticketNo, 40)} talebinin durumu "${req.body.status}" yapıldı`, { talep: str(req.params.ticketNo, 40), durum: req.body.status })
     res.json({ ok: true })
   } catch (err) {
@@ -623,6 +631,7 @@ router.delete('/tickets/:ticketNo', async (req, res, next) => {
   try {
     const gone = await Message.findOne({ ticketNo: str(req.params.ticketNo, 40) }).lean()
     await Message.deleteOne({ ticketNo: str(req.params.ticketNo, 40) })
+    if (gone) { live.toUser(gone.user, 'ticket', { action: 'deleted', id: gone.ticketNo }); live.toAdmin('ticket', { action: 'deleted', id: gone.ticketNo }) }
     if (gone) await audit.record(req, 'destek', 'TALEP_SIL', `${gone.ticketNo} numaralı destek talebi silindi (${gone.name}, "${audit.clip(gone.subject || '', 80)}")`, { talep: gone.ticketNo, ad: gone.name, eposta: gone.email, konu: gone.subject, yanitSayisi: (gone.replies || []).length })
     res.json({ ok: true })
   } catch (err) {
@@ -699,12 +708,51 @@ router.patch('/orders/:orderNo', async (req, res, next) => {
         order.secretsPurgedAt = new Date()
       }
       await order.save()
-    }
-    if (order.status === 'teslim-edildi' && !order.discordPurchaseNotifiedAt) {
-      // Notification errors are logged by the service and never roll back the admin status update.
-      await sendDeliveredPurchaseNotification(order.orderNo)
+      live.toUser(order.user, 'order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
+      live.toAdmin('order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
     }
     res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Sipariş silme (test siparişlerini temizlemek için). Her silme, silinen siparişin özetiyle işlem kaydına yazılır.
+async function removeOrders(req, orderNos) {
+  const orders = await Order.find({ orderNo: { $in: orderNos } }).select('orderNo productName price status user customer createdAt').lean()
+  if (!orders.length) return 0
+  await Order.deleteMany({ _id: { $in: orders.map((o) => o._id) } })
+  const line = (o) => `${o.orderNo} · ${o.productName} · ${o.price} ₺ · ${o.status} · ${(o.customer && o.customer.name) || '-'}`
+  const one = orders.length === 1
+  await audit.record(
+    req,
+    'siparis',
+    one ? 'SIPARIS_SIL' : 'SIPARIS_TOPLU_SIL',
+    one ? `${orders[0].orderNo} siparişi silindi (${orders[0].productName}, ${(orders[0].customer && orders[0].customer.name) || '-'}, ${orders[0].status})` : `${orders.length} sipariş silindi (${audit.clip(orders.map((o) => o.orderNo).join(', '), 200)})`,
+    { adet: orders.length, siparisler: orders.map((o) => ({ siparis: line(o), eposta: o.customer && o.customer.email, olusturma: o.createdAt })) }
+  )
+  for (const o of orders) live.toUser(o.user, 'order', { action: 'deleted', id: o.orderNo, label: o.productName })
+  live.toAdmin('order', { action: 'deleted', label: `${orders.length} sipariş` })
+  return orders.length
+}
+
+router.delete('/orders/:orderNo', async (req, res, next) => {
+  try {
+    const n = await removeOrders(req, [str(req.params.orderNo, 40)])
+    if (!n) return res.status(404).json({ message: 'Sipariş bulunamadı.' })
+    res.json({ ok: true, deleted: n })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// toplu silme: { orderNos: [...] } (en fazla 100)
+router.post('/orders-delete', async (req, res, next) => {
+  try {
+    const list = arr(req.body && req.body.orderNos, 100, (s) => str(s, 40) || undefined)
+    if (!list || !list.length) return res.status(400).json({ message: 'Silinecek sipariş seçilmedi.' })
+    const n = await removeOrders(req, list)
+    res.json({ ok: true, deleted: n })
   } catch (err) {
     next(err)
   }
@@ -733,6 +781,7 @@ router.patch('/reviews/:id', async (req, res, next) => {
     review.status = req.body.status
     review.verified = Boolean(await Order.exists({ user: review.user, status: 'teslim-edildi' }))
     await review.save()
+    live.toAdmin('review', { action: 'status', id: String(review._id) })
     await audit.record(req, 'yorum', 'YORUM_DURUM', `${review.name} adlı kişinin yorumu ${wasStatus} → ${req.body.status}`, { yorum: String(review._id), metin: audit.clip(review.text, 300), onceki: wasStatus, yeni: req.body.status })
     res.json({ ok: true })
   } catch (err) {
@@ -795,6 +844,7 @@ router.patch('/users/:id', async (req, res, next) => {
     if (req.body.disabled) require('../middleware/auth').blocked.add(id)
     else require('../middleware/auth').blocked.delete(id)
     console.warn(`[audit] admin ${req.body.disabled ? 'blocked' : 'unblocked'} user ${id}`)
+    live.toAdmin('user', { action: 'status', id })
     await audit.record(req, 'musteri', req.body.disabled ? 'MUSTERI_ENGELLE' : 'MUSTERI_ENGEL_KALDIR', `${u.name} <${u.email}> müşterisi ${req.body.disabled ? 'engellendi' : 'engeli kaldırıldı'}`, { musteri: String(u._id), ad: u.name, eposta: u.email })
     res.json({ ok: true })
   } catch (err) {
@@ -815,6 +865,7 @@ router.delete('/users/:id', async (req, res, next) => {
       Review.deleteMany({ user: u._id }),
     ])
     await User.deleteOne({ _id: u._id })
+    live.toAdmin('user', { action: 'deleted', id })
     await audit.record(req, 'musteri', 'MUSTERI_SIL', `${u.name} <${u.email}> müşteri hesabı silindi`, { musteri: String(u._id), ad: u.name, eposta: u.email, kayitTarihi: u.createdAt, google: Boolean(u.googleId), discord: Boolean(u.discordId) })
     require('../middleware/auth').blocked.delete(id)
     console.warn(`[audit] admin deleted user ${id}`)

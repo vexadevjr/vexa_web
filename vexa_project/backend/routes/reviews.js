@@ -111,6 +111,7 @@ router.post('/', requireDb, formLimiter, requireAuth, async (req, res, next) => 
       { $set: { name: displayName(user.name), rating, text: value.text, product: bought.productName, verified: true, status: 'pending' } },
       { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
     )
+    require('../utils/live').toAdmin('review', { action: 'new', id: slug, label: `${bought.productName} · ${displayName(user.name)}` })
     res.status(201).json({ message: 'Değerlendirmeniz alındı. İncelendikten sonra yayınlanacak.' })
   } catch (err) {
     next(err)
