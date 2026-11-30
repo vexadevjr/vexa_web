@@ -12,6 +12,8 @@ const { findProductBySlug } = require('../services/products')
 const { validate, fail, str } = require('../utils/validate')
 const { makeNo } = require('../utils/ids')
 const live = require('../utils/live')
+const coupons = require('../services/coupons')
+const mailer = require('../services/mailer')
 const Setting = require('../models/Setting')
 
 const rules = {
@@ -43,12 +45,29 @@ router.post('/', requireDb, formLimiter, requireAuth, async (req, res, next) => 
     const pricingRow = await Setting.findOne({ key: 'pricing:term-discounts' }).lean()
     const termDiscounts = (pricingRow && pricingRow.value) || {}
     const pct = terms.length ? Number(termDiscounts[months]) || 0 : 0
-    const finalPrice = Math.round(product.price * months * (1 - pct / 100) * 100) / 100
+    let finalPrice = Math.round(product.price * months * (1 - pct / 100) * 100) / 100
 
     const parsed = parseOrderFields(product.orderFields, req.body.fields)
     if (Object.keys(parsed.errors).length) return fail(res, parsed.errors)
 
-    const order = await Order.create({
+    // promosyon kodu (isteğe bağlı): doğrulanır, kullanım hakkı atomik düşülür, fiyat sunucuda hesaplanır
+    let couponCode = ''
+    let couponPercent = 0
+    const rawCoupon = req.body && req.body.couponCode
+    if (typeof rawCoupon === 'string' && rawCoupon.trim()) {
+      const found = await coupons.findValid(rawCoupon, account._id)
+      if (found.error) return res.status(400).json({ message: found.error, errors: { coupon: found.error } })
+      const c = found.coupon
+      if (c.minTotal > 0 && finalPrice < c.minTotal) return res.status(400).json({ message: `Bu kupon en az ${c.minTotal} ₺ tutarındaki siparişlerde geçerlidir.`, errors: { coupon: 'Sipariş tutarı kupon için yetersiz.' } })
+      if (!(await coupons.consume(c.code))) return res.status(400).json({ message: 'Bu kuponun kullanım hakkı dolmuş.', errors: { coupon: 'Kupon kullanım hakkı dolmuş.' } })
+      couponCode = c.code
+      couponPercent = c.percent
+      finalPrice = Math.round(finalPrice * (1 - c.percent / 100) * 100) / 100
+    }
+
+    let order
+    try {
+      order = await Order.create({
       orderNo: makeNo('VX'),
       user: account._id,
       productSlug: product.slug,
@@ -64,10 +83,18 @@ router.post('/', requireDb, formLimiter, requireAuth, async (req, res, next) => 
       history: [{ status: 'yeni' }],
       legalAcceptedAt: new Date(),
       legalVersion: '2026-11-14',
+      couponCode,
+      couponPercent,
     })
+    } catch (e) {
+      if (couponCode) await coupons.release(couponCode)
+      throw e
+    }
 
     live.toAdmin('order', { action: 'new', id: order.orderNo, label: `${order.productName} · ${order.customer.name}` })
     live.toUser(account._id, 'order', { action: 'new', id: order.orderNo, label: order.productName, status: order.status })
+    mailer.orderCreated(order)
+    mailer.adminNew(`Yeni sipariş: ${order.productName}`, [`${order.customer.name} (${order.customer.email}) yeni bir sipariş verdi.`, `Sipariş no: ${order.orderNo} · Tutar: ${order.price} ₺`])
     res.status(201).json({
       order: {
         orderNo: order.orderNo,
@@ -83,13 +110,25 @@ router.post('/', requireDb, formLimiter, requireAuth, async (req, res, next) => 
   }
 })
 
+// Kupon önizlemesi: kodun geçerli olup olmadığını ve yüzdesini döndürür (fiyat yine sipariş sırasında sunucuda hesaplanır)
+router.post('/coupon', requireDb, formLimiter, requireAuth, async (req, res, next) => {
+  try {
+    const found = await coupons.findValid(req.body && req.body.code, req.auth.sub)
+    if (found.error) return res.status(400).json({ message: found.error })
+    const c = found.coupon
+    res.json({ code: c.code, percent: c.percent, minTotal: c.minTotal || 0 })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // Orders of the logged-in customer (customer panel)
 router.get('/mine', requireDb, requireAuth, async (req, res, next) => {
   try {
     const orders = await Order.find({ user: req.auth.sub })
       .sort({ createdAt: -1 })
       .limit(50)
-      .select('orderNo productSlug productName price termMonths monthlyPrice currency status note delivery history fields secretsPurgedAt cancelReason cancelledBy createdAt updatedAt -_id')
+      .select('orderNo productSlug productName price termMonths monthlyPrice currency status note delivery history fields secretsPurgedAt cancelReason cancelledBy createdAt updatedAt paymentStatus paymentNote deliveryInfo couponCode couponPercent -_id')
       .lean()
     // sensitive values (bot tokens) never leave the server
     res.json({ orders: orders.map((o) => ({ ...o, fields: publicFields(o.fields) })) })

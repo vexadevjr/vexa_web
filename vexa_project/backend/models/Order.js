@@ -26,6 +26,14 @@ const orderSchema = new mongoose.Schema(
     cancelReason: { type: String, default: '', maxlength: 300 },
     cancelledBy: { type: String, enum: ['customer', 'admin', ''], default: '' },
     status: { type: String, enum: ['yeni', 'onaylandi', 'hazirlaniyor', 'teslim-edildi', 'iptal'], default: 'yeni' },
+    // ödeme takibi (manuel): yönetici işaretler, müşteri görür
+    paymentStatus: { type: String, enum: ['bekliyor', 'odendi', 'iade'], default: 'bekliyor', index: true },
+    paidAt: { type: Date, default: null },
+    paymentNote: { type: String, default: '', maxlength: 600 }, // müşteriye gösterilen ödeme bilgisi (IBAN, bağlantı ...)
+    deliveryInfo: { type: String, default: '', maxlength: 2000 }, // müşteriye gösterilen teslim bilgisi / erişim notu
+    adminNote: { type: String, default: '', maxlength: 1000 }, // yalnızca yönetici görür
+    couponCode: { type: String, default: '', maxlength: 30 },
+    couponPercent: { type: Number, default: 0 },
   },
   { timestamps: true }
 )

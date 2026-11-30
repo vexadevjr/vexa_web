@@ -104,6 +104,7 @@ app.use(
 // admin content (FAQ, portfolio ...) can be larger than public form bodies
 app.use('/api/admin/media', express.json({ limit: '3mb' })) // photo uploads (base64)
 app.use('/api/orders/logo', express.json({ limit: '3mb' })) // customer bot-logo upload (base64)
+app.use('/api/contact/upload', express.json({ limit: '3mb' })) // support ticket screenshot upload (base64)
 app.use('/api/admin', express.json({ limit: '300kb' }))
 app.use(express.json({ limit: '20kb' }))
 app.use(mongoSanitize()) // strips $ and . operators from body/query/params (NoSQL injection)
@@ -190,6 +191,7 @@ const server = app.listen(config.port, () => {
   console.log(`Vexstar server listening on port ${config.port} (${config.env})`)
 })
 db.connectDb() // does not block startup; failures are logged and retried
+require('./services/cleanup').schedule() // kullanılmayan görselleri günlük temizler
 
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`)

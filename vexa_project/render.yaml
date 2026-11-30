@@ -23,6 +23,11 @@ services:
         sync: false
       - key: ADMIN_TOTP_SECRET # optional but recommended (2-step verification, see README)
         sync: false
+      # ---- e-posta bildirimleri (isteğe bağlı, Resend) ----
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM # örn: Vexstar <destek@vexstar.com.tr> (Resend'de doğrulanmış alan adı)
+        sync: false
       # ---- public address + social login (optional) ----
       - key: SITE_URL # canonical address, e.g. https://vexstar.com.tr
         value: https://vexstar.com.tr
@@ -35,6 +40,10 @@ services:
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_BOT_TOKEN # optional: live member counts on the home page
+        sync: false
+      - key: DISCORD_GUILD_ID
         sync: false
       - key: DISCORD_CLIENT_ID
         sync: false

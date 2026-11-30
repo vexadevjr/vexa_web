@@ -22,6 +22,10 @@ const { str } = require('../utils/validate')
 const AuditLog = require('../models/AuditLog')
 const audit = require('../services/audit')
 const live = require('../utils/live')
+const Coupon = require('../models/Coupon')
+const mailer = require('../services/mailer')
+const cleanup = require('../services/cleanup')
+const { toCsv } = require('../utils/csv')
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store')
@@ -86,12 +90,17 @@ router.get('/overview', async (req, res, next) => {
       Order.find().sort({ createdAt: -1 }).limit(5).select('orderNo productName price status createdAt customer.name -_id').lean(),
       Message.find().sort({ updatedAt: -1 }).limit(5).select('ticketNo subject name status unreadByAdmin updatedAt -_id').lean(),
       Setting.findOne({ key: 'content:legal' }).lean(),
-      Order.aggregate([{ $match: { status: { $ne: 'iptal' } } }, { $group: { _id: null, total: { $sum: '$price' }, count: { $sum: 1 } } }]),
+      Order.aggregate([{ $match: { status: { $ne: 'iptal' } } }, { $group: { _id: '$paymentStatus', total: { $sum: '$price' }, count: { $sum: 1 } } }]),
     ])
     const l = (legal && legal.value) || {}
     res.json({
       openTickets, newOrders, pendingReviews, users, products, recentOrders, recentTickets,
-      revenue: revenue[0] ? { total: revenue[0].total, count: revenue[0].count } : { total: 0, count: 0 },
+      revenue: (() => {
+        const g = Object.fromEntries(revenue.map((r) => [r._id || 'bekliyor', r]))
+        const v = (k) => ({ total: (g[k] && g[k].total) || 0, count: (g[k] && g[k].count) || 0 })
+        const all = revenue.filter((r) => r._id !== 'iade').reduce((a, r) => ({ total: a.total + r.total, count: a.count + r.count }), { total: 0, count: 0 })
+        return { total: all.total, count: all.count, paid: v('odendi'), pending: v('bekliyor') }
+      })(),
       legalMissing: !(l.unvan && l.adres && (l.vergiNo || l.mersis)),
     })
   } catch (err) {
@@ -598,7 +607,8 @@ router.post('/tickets/:ticketNo/reply', async (req, res, next) => {
     const t = await Message.findOne({ ticketNo: str(req.params.ticketNo, 40) })
     if (!t) return res.status(404).json({ message: 'Talep bulunamadı.' })
     if (t.replies.length >= 100) return res.status(400).json({ message: 'Mesaj sınırına ulaşıldı.' })
-    t.replies.push({ from: 'admin', text: body })
+    const imgs = arr(req.body && req.body.images, 3, (m) => (typeof m === 'string' && MEDIA_URL.test(m) ? m : undefined)) || []
+    t.replies.push({ from: 'admin', text: body, images: imgs })
     t.status = 'yanitlandi'
     t.unreadByUser = true // the customer sees a "new reply" marker in their panel
     t.unreadByAdmin = false
@@ -606,6 +616,7 @@ router.post('/tickets/:ticketNo/reply', async (req, res, next) => {
     await audit.record(req, 'destek', 'TALEP_YANIT', `${t.ticketNo} numaralı talebe yanıt verildi`, { talep: t.ticketNo, yanit: audit.clip(body, 400) })
     live.toUser(t.user, 'ticket', { action: 'reply', id: t.ticketNo, label: t.subject })
     live.toAdmin('ticket', { action: 'reply-admin', id: t.ticketNo, label: t.subject })
+    mailer.ticketReply(t)
     res.status(201).json({ ok: true, replies: t.replies })
   } catch (err) {
     next(err)
@@ -650,9 +661,18 @@ router.get('/orders', async (req, res, next) => {
       const rx = new RegExp(esc(q), 'i')
       filter.$or = [{ orderNo: rx }, { productName: rx }, { 'customer.name': rx }, { 'customer.email': rx }, { 'customer.discord': rx }]
     }
+    const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? new Date(`${v}T00:00:00`) : null)
+    const from = day(req.query.from)
+    const to = day(req.query.to)
+    if (from || to) filter.createdAt = { ...(from ? { $gte: from } : {}), ...(to ? { $lt: new Date(to.getTime() + 86400000) } : {}) }
+    const prod = str(req.query.product, 60)
+    if (/^[a-z0-9-]{2,60}$/.test(prod)) filter.productSlug = prod
+    if (PAYMENT.includes(req.query.payment)) filter.paymentStatus = req.query.payment
+    const SORTS = { new: { createdAt: -1 }, old: { createdAt: 1 }, price_desc: { price: -1, createdAt: -1 }, price_asc: { price: 1, createdAt: -1 } }
+    const sort = SORTS[req.query.sort] || SORTS.new
     const p = page(req)
     const [rows, total, counts] = await Promise.all([
-      Order.find(filter).sort({ createdAt: -1 }).skip((p - 1) * PER).limit(PER).select('-__v').lean(),
+      Order.find(filter).sort(sort).skip((p - 1) * PER).limit(PER).select('-__v').lean(),
       Order.countDocuments(filter),
       Order.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
     ])
@@ -710,6 +730,7 @@ router.patch('/orders/:orderNo', async (req, res, next) => {
       await order.save()
       live.toUser(order.user, 'order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
       live.toAdmin('order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
+      mailer.orderStatus(order)
     }
     res.json({ ok: true })
   } catch (err) {
@@ -814,7 +835,7 @@ router.get('/users', async (req, res, next) => {
       filter.$or = [{ name: rx }, { email: rx }]
     }
     const [rows, total] = await Promise.all([
-      User.find(filter).sort({ createdAt: -1 }).skip((p - 1) * PER).limit(PER).lean(),
+      User.find(filter).sort({ new: { createdAt: -1 }, old: { createdAt: 1 }, name: { name: 1 } }[req.query.sort] || { createdAt: -1 }).skip((p - 1) * PER).limit(PER).lean(),
       User.countDocuments(filter),
     ])
     const ids = rows.map((u) => u._id)
@@ -870,6 +891,175 @@ router.delete('/users/:id', async (req, res, next) => {
     require('../middleware/auth').blocked.delete(id)
     console.warn(`[audit] admin deleted user ${id}`)
     res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// ───────── ödeme takibi, müşteriye görünen notlar, yönetici iç notu ─────────
+const PAYMENT = ['bekliyor', 'odendi', 'iade']
+router.patch('/orders/:orderNo/payment', async (req, res, next) => {
+  try {
+    const status = req.body && req.body.status
+    if (!PAYMENT.includes(status)) return res.status(400).json({ message: 'Geçersiz ödeme durumu.' })
+    const order = await Order.findOne({ orderNo: str(req.params.orderNo, 40) })
+    if (!order) return res.status(404).json({ message: 'Sipariş bulunamadı.' })
+    const was = order.paymentStatus
+    order.paymentStatus = status
+    order.paidAt = status === 'odendi' ? order.paidAt || new Date() : null
+    await order.save()
+    await audit.record(req, 'siparis', 'ODEME_DURUM', `${order.orderNo} siparişinin ödeme durumu ${was} → ${status} (${order.price} ₺)`, { siparis: order.orderNo, tutar: order.price, onceki: was, yeni: status })
+    live.toUser(order.user, 'order', { action: 'payment', id: order.orderNo, label: order.productName, status: order.status })
+    live.toAdmin('order', { action: 'payment', id: order.orderNo, label: order.productName })
+    res.json({ ok: true, paymentStatus: order.paymentStatus, paidAt: order.paidAt })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.patch('/orders/:orderNo/meta', async (req, res, next) => {
+  try {
+    const order = await Order.findOne({ orderNo: str(req.params.orderNo, 40) })
+    if (!order) return res.status(404).json({ message: 'Sipariş bulunamadı.' })
+    const b = req.body || {}
+    const before = { adminNote: order.adminNote, deliveryInfo: order.deliveryInfo, paymentNote: order.paymentNote }
+    if ('adminNote' in b) order.adminNote = text(b.adminNote, 1000, true)
+    if ('deliveryInfo' in b) order.deliveryInfo = text(b.deliveryInfo, 2000, true)
+    if ('paymentNote' in b) order.paymentNote = text(b.paymentNote, 600, true)
+    await order.save()
+    const d = audit.diff(before, { adminNote: order.adminNote, deliveryInfo: order.deliveryInfo, paymentNote: order.paymentNote })
+    if (Object.keys(d).length) await audit.record(req, 'siparis', 'SIPARIS_NOT', `${order.orderNo} siparişinin notları güncellendi (${Object.keys(d).join(', ')})`, { siparis: order.orderNo, degisiklik: d })
+    live.toUser(order.user, 'order', { action: 'update', id: order.orderNo, label: order.productName, status: order.status })
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// ───────── kupon kodları ─────────
+const couponInput = (b) => {
+  const o = b && typeof b === 'object' ? b : {}
+  const code = String(o.code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30)
+  const percent = num(o.percent, { min: 1, max: 90, int: true })
+  const minTotal = num(o.minTotal, { min: 0, max: 10000000, nullable: true }) || 0
+  const maxUses = num(o.maxUses, { min: 0, max: 1000000, nullable: true, int: true }) || 0
+  const end = o.expiresAt ? new Date(o.expiresAt) : null
+  return { code, percent, minTotal, maxUses, oncePerUser: bool(o.oncePerUser), active: o.active === undefined ? true : bool(o.active), expiresAt: end && !Number.isNaN(end.getTime()) ? end : null, note: text(o.note, 120) }
+}
+
+router.get('/coupons', async (req, res, next) => {
+  try {
+    res.json({ coupons: (await Coupon.find().sort({ createdAt: -1 }).limit(200).lean()).map((c) => ({ ...c, id: String(c._id), _id: undefined, __v: undefined })) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.post('/coupons', async (req, res, next) => {
+  try {
+    const c = couponInput(req.body)
+    if (c.code.length < 3 || Number.isNaN(c.percent)) return res.status(400).json({ message: 'Kod en az 3 karakter olmalı ve indirim 1-90 arasında olmalıdır.' })
+    if (await Coupon.exists({ code: c.code })) return res.status(409).json({ message: 'Bu kupon kodu zaten var.' })
+    await Coupon.create(c)
+    await audit.record(req, 'indirim', 'KUPON_EKLE', `${c.code} kuponu oluşturuldu (%${c.percent})`, { kod: c.code, yuzde: c.percent, minTutar: c.minTotal, limit: c.maxUses, bitis: c.expiresAt })
+    res.status(201).json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.put('/coupons/:id', async (req, res, next) => {
+  try {
+    const id = objectId(req.params.id)
+    if (!id) return res.status(400).json({ message: 'Geçersiz istek.' })
+    const c = couponInput(req.body)
+    if (Number.isNaN(c.percent)) return res.status(400).json({ message: 'İndirim 1-90 arasında olmalıdır.' })
+    delete c.code // kod değiştirilemez
+    const before = await Coupon.findById(id).lean()
+    if (!before) return res.status(404).json({ message: 'Kupon bulunamadı.' })
+    await Coupon.updateOne({ _id: id }, { $set: c })
+    await audit.record(req, 'indirim', 'KUPON_DUZENLE', `${before.code} kuponu güncellendi`, { kod: before.code, degisiklik: audit.diff(before, c) })
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.delete('/coupons/:id', async (req, res, next) => {
+  try {
+    const id = objectId(req.params.id)
+    if (!id) return res.status(400).json({ message: 'Geçersiz istek.' })
+    const gone = await Coupon.findByIdAndDelete(id).lean()
+    if (!gone) return res.status(404).json({ message: 'Kupon bulunamadı.' })
+    await audit.record(req, 'indirim', 'KUPON_SIL', `${gone.code} kuponu silindi (${gone.usedCount} kullanım)`, { kod: gone.code, kullanim: gone.usedCount })
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// ───────── dışa aktarma (CSV) ─────────
+const EXPORT_MAX = 20000
+function sendCsv(res, name, csv) {
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"` })
+  res.send(csv)
+}
+const dt = (d) => (d ? new Date(d).toISOString().replace('T', ' ').slice(0, 16) : '')
+
+router.get('/export/:kind', async (req, res, next) => {
+  try {
+    const kind = req.params.kind
+    if (kind === 'orders') {
+      const rows = await Order.find().sort({ createdAt: -1 }).limit(EXPORT_MAX).select('-fields -__v').lean() // gizli / kurulum alanları dışa aktarılmaz
+      await audit.record(req, 'sistem', 'DISA_AKTAR', `Siparişler CSV olarak indirildi (${rows.length} kayıt)`, { tur: 'siparisler', adet: rows.length })
+      return sendCsv(res, 'siparisler', toCsv(rows, [
+        { label: 'Sipariş no', key: 'orderNo' }, { label: 'Tarih', get: (o) => dt(o.createdAt) }, { label: 'Ürün', key: 'productName' },
+        { label: 'Müşteri', get: (o) => o.customer && o.customer.name }, { label: 'E-posta', get: (o) => o.customer && o.customer.email },
+        { label: 'Süre (ay)', key: 'termMonths' }, { label: 'Tutar (TL)', key: 'price' }, { label: 'Kupon', key: 'couponCode' }, { label: 'Durum', key: 'status' },
+        { label: 'Ödeme', key: 'paymentStatus' }, { label: 'Ödeme tarihi', get: (o) => dt(o.paidAt) }, { label: 'Yönetici notu', key: 'adminNote' },
+      ]))
+    }
+    if (kind === 'customers') {
+      const rows = await User.find().sort({ createdAt: -1 }).limit(EXPORT_MAX).lean()
+      const counts = Object.fromEntries((await Order.aggregate([{ $match: { user: { $ne: null } } }, { $group: { _id: '$user', n: { $sum: 1 }, spent: { $sum: { $cond: [{ $ne: ['$status', 'iptal'] }, '$price', 0] } } } }])).map((r) => [String(r._id), r]))
+      await audit.record(req, 'sistem', 'DISA_AKTAR', `Müşteriler CSV olarak indirildi (${rows.length} kayıt)`, { tur: 'musteriler', adet: rows.length })
+      return sendCsv(res, 'musteriler', toCsv(rows, [
+        { label: 'Ad', key: 'name' }, { label: 'E-posta', key: 'email' }, { label: 'E-posta doğrulandı', get: (u) => (u.emailVerified ? 'Evet' : 'Hayır') },
+        { label: 'Giriş yöntemi', get: (u) => [u.passwordHash !== undefined ? 'E-posta' : '', u.googleId ? 'Google' : '', u.discordId ? 'Discord' : ''].filter(Boolean).join(' + ') || 'E-posta' },
+        { label: 'Sipariş sayısı', get: (u) => (counts[String(u._id)] || {}).n || 0 }, { label: 'Toplam tutar (TL)', get: (u) => (counts[String(u._id)] || {}).spent || 0 },
+        { label: 'Engelli', get: (u) => (u.disabled ? 'Evet' : 'Hayır') }, { label: 'Kayıt tarihi', get: (u) => dt(u.createdAt) },
+      ]))
+    }
+    if (kind === 'tickets') {
+      const rows = await Message.find().sort({ createdAt: -1 }).limit(EXPORT_MAX).lean()
+      await audit.record(req, 'sistem', 'DISA_AKTAR', `Destek talepleri CSV olarak indirildi (${rows.length} kayıt)`, { tur: 'talepler', adet: rows.length })
+      return sendCsv(res, 'destek-talepleri', toCsv(rows, [
+        { label: 'Kayıt no', key: 'ticketNo' }, { label: 'Tarih', get: (t) => dt(t.createdAt) }, { label: 'Ad', key: 'name' }, { label: 'E-posta', key: 'email' },
+        { label: 'Konu', key: 'subject' }, { label: 'Sipariş no', key: 'orderNo' }, { label: 'Durum', key: 'status' }, { label: 'Mesaj sayısı', get: (t) => 1 + (t.replies || []).length }, { label: 'Son güncelleme', get: (t) => dt(t.updatedAt) },
+      ]))
+    }
+    res.status(404).json({ message: 'Bilinmeyen dışa aktarma türü.' })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// ───────── bakım: kullanılmayan görseller ─────────
+router.get('/maintenance', async (req, res, next) => {
+  try {
+    const r = await cleanup.report()
+    const [orders, users, tickets, coupons] = await Promise.all([Order.estimatedDocumentCount(), User.estimatedDocumentCount(), Message.estimatedDocumentCount(), Coupon.estimatedDocumentCount()])
+    res.json({ media: { total: r.total, totalBytes: r.totalBytes, orphanCount: r.orphanCount, orphanBytes: r.orphanBytes }, counts: { orders, users, tickets, coupons }, mail: mailer.enabled })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.post('/maintenance/cleanup', async (req, res, next) => {
+  try {
+    const r = await cleanup.run()
+    await audit.record(req, 'sistem', 'GORSEL_TEMIZLE', `Kullanılmayan görseller temizlendi (${r.deleted} dosya, ${Math.round(r.freedBytes / 1024)} KB)`, { silinen: r.deleted, bosalan: r.freedBytes })
+    res.json({ ok: true, deleted: r.deleted, freedBytes: r.freedBytes })
   } catch (err) {
     next(err)
   }

@@ -5,6 +5,7 @@ const replySchema = new mongoose.Schema(
   {
     from: { type: String, enum: ['admin', 'user'], required: true },
     text: { type: String, required: true, maxlength: 3000 },
+    images: { type: [String], default: [] }, // /api/media/<id> (ekran görüntüsü)
     at: { type: Date, default: Date.now },
   },
   { _id: false }
@@ -18,6 +19,7 @@ const messageSchema = new mongoose.Schema(
     email: { type: String, required: true, lowercase: true, maxlength: 254 },
     subject: { type: String, required: true, maxlength: 60 },
     message: { type: String, required: true, maxlength: 3000 },
+    images: { type: [String], default: [] },
     orderNo: { type: String, default: '', maxlength: 30 },
     status: { type: String, enum: ['acik', 'yanitlandi', 'kapali'], default: 'acik' },
     replies: { type: [replySchema], default: [] },

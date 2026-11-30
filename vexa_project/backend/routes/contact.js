@@ -7,6 +7,22 @@ const { form: formLimiter, auth: authLimiter } = require('../middleware/limiters
 const { validate, fail, str } = require('../utils/validate')
 const { makeNo } = require('../utils/ids')
 const live = require('../utils/live')
+const Media = require('../models/Media')
+const { sniff } = require('../utils/imageSniff')
+const { arr } = require('../utils/sanitize')
+const mailer = require('../services/mailer')
+const { upload: uploadLimiter } = require('../middleware/limiters')
+
+const MEDIA_URL = /^\/api\/media\/[a-f0-9]{24}$/
+// ekran görüntüleri: yalnızca bu bölümden yüklenmiş (kind: ticket) görseller kabul edilir
+async function cleanImages(list, max = 3) {
+  const urls = arr(list, max, (m) => (typeof m === 'string' && MEDIA_URL.test(m) ? m : undefined)) || []
+  if (!urls.length) return []
+  const ids = urls.map((u) => u.split('/').pop())
+  const found = await Media.find({ _id: { $in: ids }, kind: 'ticket' }).select('_id').lean()
+  const ok = new Set(found.map((f) => String(f._id)))
+  return urls.filter((u) => ok.has(u.split('/').pop()))
+}
 
 const SUBJECTS = ['Sipariş Hakkında', 'Teknik Destek', 'Fiyat Teklifi', 'Diğer']
 
@@ -24,11 +40,12 @@ const view = (t) => ({
   orderNo: t.orderNo || '',
   subject: t.subject,
   message: t.message,
+  images: t.images || [],
   status: t.status,
   createdAt: t.createdAt,
   updatedAt: t.updatedAt,
   unread: Boolean(t.unreadByUser),
-  replies: (t.replies || []).map((r) => ({ from: r.from, text: r.text, at: r.at })),
+  replies: (t.replies || []).map((r) => ({ from: r.from, text: r.text, images: r.images || [], at: r.at })),
 })
 
 // Support ticket / contact form
@@ -41,10 +58,29 @@ router.post('/', requireDb, formLimiter, optionalAuth, async (req, res, next) =>
       ticketNo: makeNo('TK'),
       user: req.auth ? req.auth.sub : null,
       ...value,
+      images: req.auth ? await cleanImages(req.body && req.body.images) : [],
     })
     live.toAdmin('ticket', { action: 'new', id: ticket.ticketNo, label: `${ticket.subject} · ${ticket.name}` })
+    mailer.adminNew(`Yeni destek talebi: ${ticket.subject}`, [`${ticket.name} (${ticket.email}) yeni bir destek talebi açtı.`, `Kayıt no: ${ticket.ticketNo}`])
     if (ticket.user) live.toUser(ticket.user, 'ticket', { action: 'new', id: ticket.ticketNo, label: ticket.subject })
     res.status(201).json({ ticketNo: ticket.ticketNo })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Giriş yapmış müşteri destek talebine ekran görüntüsü yükler (JPG/PNG/WebP, tarayıcıda küçültülür; gerçek tür burada denetlenir)
+router.post('/upload', requireDb, uploadLimiter, requireAuth, async (req, res, next) => {
+  try {
+    const raw = req.body && req.body.data
+    if (typeof raw !== 'string' || raw.length < 100 || raw.length > 1500000 || !/^[A-Za-z0-9+/=]+$/.test(raw)) return res.status(400).json({ message: 'Geçersiz görsel.' })
+    const buf = Buffer.from(raw, 'base64')
+    if (buf.length > 1000000) return res.status(400).json({ message: 'Görsel çok büyük (en fazla 1 MB).' })
+    const mime = sniff(buf)
+    if (!mime) return res.status(400).json({ message: 'Yalnızca JPG, PNG veya WebP yüklenebilir.' })
+    if ((await Media.countDocuments({ kind: 'ticket' })) > 5000) return res.status(400).json({ message: 'Şu an yükleme yapılamıyor.' })
+    const doc = await Media.create({ data: buf, mime, size: buf.length, kind: 'ticket' })
+    res.status(201).json({ url: `/api/media/${doc._id}` })
   } catch (err) {
     next(err)
   }
@@ -91,7 +127,7 @@ router.post('/reply', requireDb, formLimiter, optionalAuth, async (req, res, nex
     if (!ticket || !(ownerByLogin || ownerByMail)) return res.status(404).json({ message: 'Talep bulunamadı.' })
     if (ticket.replies.length >= 100) return res.status(429).json({ message: 'Bu talep için mesaj sınırına ulaşıldı.' })
 
-    ticket.replies.push({ from: 'user', text })
+    ticket.replies.push({ from: 'user', text, images: ownerByLogin ? await cleanImages(req.body && req.body.images) : [] })
     ticket.status = 'acik'
     ticket.unreadByAdmin = true
     await ticket.save()

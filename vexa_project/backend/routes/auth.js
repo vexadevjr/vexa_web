@@ -12,6 +12,18 @@ const { sign, requireAuth } = require('../middleware/auth')
 const { auth: authLimiter } = require('../middleware/limiters')
 const { validate, fail, str } = require('../utils/validate')
 const cookies = require('../utils/cookies')
+const jwt = require('jsonwebtoken')
+const mailer = require('../services/mailer')
+
+// e-posta bağlantıları (doğrulama / şifre sıfırlama): müşteri oturum anahtarından ayrı bir anahtarla imzalanır
+const mailSecret = crypto.createHash('sha256').update(`${config.jwtSecret}:vexstar-mail`).digest('hex')
+const mailToken = (payload, expiresIn) => jwt.sign(payload, mailSecret, { algorithm: 'HS256', expiresIn })
+const mailVerify = (token, purpose) => {
+  const p = jwt.verify(String(token || ''), mailSecret, { algorithms: ['HS256'] })
+  if (p.purpose !== purpose) throw new Error('purpose')
+  return p
+}
+const fingerprint = (hash) => crypto.createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12)
 
 const registerRules = {
   name: { required: true, min: 2, max: 80 },
@@ -32,6 +44,8 @@ const publicUser = (u) => ({
   hasPassword: Boolean(u.passwordHash),
   google: Boolean(u.googleId),
   discord: Boolean(u.discordId),
+  emailVerified: Boolean(u.emailVerified),
+  mailEnabled: mailer.enabled,
 })
 
 // compared against when the e-mail is unknown (or the account has no password), so response time does not reveal it
@@ -48,6 +62,7 @@ router.post('/register', requireDb, authLimiter, async (req, res, next) => {
     }
     const passwordHash = await bcrypt.hash(value.password, config.bcryptRounds)
     const user = await User.create({ name: value.name, email: value.email, passwordHash, emailVerified: false, termsAcceptedAt: new Date(), termsVersion: '2026-11-14' })
+    if (mailer.enabled) mailer.verify(user, mailToken({ sub: String(user._id), purpose: 'verify' }, '7d'))
     res.status(201).json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     if (err && err.code === 11000) return res.status(409).json({ message: 'Bu e-posta adresi ile zaten bir hesap var.' })
@@ -68,6 +83,61 @@ router.post('/login', requireDb, authLimiter, async (req, res, next) => {
       return res.status(401).json({ message: 'E-posta veya şifre hatalı. Google/Discord ile kayıt olduysanız o seçeneği kullanın.' })
     }
     res.json({ token: sign(user), user: publicUser(user) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// ───────── e-posta doğrulama ve şifre sıfırlama ─────────
+router.post('/verify/resend', requireDb, authLimiter, requireAuth, async (req, res, next) => {
+  try {
+    if (!mailer.enabled) return res.status(503).json({ message: 'E-posta gönderimi şu anda kapalı.' })
+    const user = await User.findById(req.auth.sub)
+    if (!user) return res.status(401).json({ message: 'Oturum geçersiz.' })
+    if (user.emailVerified) return res.json({ ok: true, message: 'E-posta adresiniz zaten doğrulanmış.' })
+    mailer.verify(user, mailToken({ sub: String(user._id), purpose: 'verify' }, '7d'))
+    res.json({ ok: true, message: 'Doğrulama bağlantısı e-posta adresinize gönderildi.' })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.get('/verify', requireDb, authLimiter, async (req, res) => {
+  try {
+    const p = mailVerify(req.query.token, 'verify')
+    await User.updateOne({ _id: p.sub }, { $set: { emailVerified: true } })
+    res.redirect('/hesap/profilim?dogrulandi=1')
+  } catch (e) {
+    res.redirect('/hesap/profilim?dogrulandi=0')
+  }
+})
+
+// Her zaman aynı yanıt: e-postanın kayıtlı olup olmadığı açığa çıkmaz.
+router.post('/forgot', requireDb, authLimiter, async (req, res, next) => {
+  try {
+    const { value, ok } = validate({ email: { type: 'email', required: true } }, req.body)
+    const generic = { ok: true, message: 'Bu e-posta ile bir hesap varsa şifre sıfırlama bağlantısı gönderildi.' }
+    if (!ok || !mailer.enabled) return res.json(mailer.enabled ? generic : { ok: false, message: 'E-posta gönderimi şu anda kapalı. Lütfen destek ile iletişime geçin.' })
+    const user = await User.findOne({ email: value.email }).select('+passwordHash')
+    if (user && !user.disabled) mailer.reset(user, mailToken({ sub: String(user._id), purpose: 'reset', ph: fingerprint(user.passwordHash) }, '30m'))
+    res.json(generic)
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.post('/reset', requireDb, authLimiter, async (req, res, next) => {
+  try {
+    const pw = req.body && req.body.password
+    if (typeof pw !== 'string' || pw.length < 8 || pw.length > 128) return res.status(400).json({ message: 'Şifre 8-128 karakter arasında olmalıdır.' })
+    let p
+    try { p = mailVerify(req.body && req.body.token, 'reset') } catch (e) { return res.status(400).json({ message: 'Bağlantının süresi dolmuş veya geçersiz. Lütfen yeniden talep edin.' }) }
+    const user = await User.findById(p.sub).select('+passwordHash')
+    if (!user || user.disabled || fingerprint(user.passwordHash) !== p.ph) return res.status(400).json({ message: 'Bu bağlantı daha önce kullanılmış veya geçersiz. Lütfen yeniden talep edin.' })
+    user.passwordHash = await bcrypt.hash(pw, config.bcryptRounds)
+    user.emailVerified = true // bağlantıya e-posta kutusundan ulaştığı için adres doğrulanmış sayılır
+    await user.save()
+    res.json({ ok: true, message: 'Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz.' })
   } catch (err) {
     next(err)
   }

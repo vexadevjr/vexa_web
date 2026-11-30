@@ -147,3 +147,46 @@ In **Admin -> Ürünler & Fiyatlar -> (ürün) -> 5 · Sipariş formu** choose w
 * **Admin -> Ürünler & Fiyatlar -> Kategoriler**: add, rename, reorder or delete shop categories. Each category automatically gets its own page (`/kategori/<id>`; built-ins keep `/discord-hizmetleri` and `/web-gelistirme`), a left-menu entry, home-page tab, footer link, SEO tags/sitemap entry and JSON-LD, with exactly the same layout as the built-in ones. A category that still has products cannot be deleted. Sub-categories (e.g. "Moderasyon", "Sunucu Kurulumu") are created from the products' sub-category field and appear as filter chips on the category page. `/discord-botlari` redirects (301) to `/discord-hizmetleri`.
 * **Discord kullanıcı adı** is now an optional per-product order field (Admin -> ürün -> Sipariş formu): switch it on and choose whether it is mandatory; web products no longer ask for it.
 * **Admin -> Müşteriler**: search, see order/ticket/review counts, block / unblock (immediately invalidates the session) or permanently delete an account (orders and tickets stay anonymised, reviews are removed).
+
+---
+
+## Yeni özellikler (v2.1)
+
+- **Görsel boşlukları:** `FitImage` artık fotoğrafın oranını çerçeveyle karşılaştırır. Oran yakınsa çerçeveyi tamamen doldurur (üst/alt boşluk yok); çok farklıysa fotoğraf bütün hâliyle, kendi bulanık kopyası üzerinde gösterilir.
+- **Duyuru bandı:** Admin → Site Ayarları → Duyuru Bandı. Başlık, metin, görünüm (kampanya/bilgi/uyarı), buton yazısı ve link girilebilir. Ziyaretçi kapatabilir.
+- **İndirim:** Admin → İndirimler. Ürün veya kategori seçip % girin; fiyat ve eski fiyat otomatik ayarlanır. `0` indirimi kaldırır ve ilk fiyata döner.
+- **Sipariş penceresi:** 3 adım (Paket → Bilgiler → Onay), fiyat dökümü ve özet ekranı.
+- **Popüler Paketler:** Ana sayfada Portföy’ün üstünde; kategoriye bakmadan yalnızca “Popüler” işaretli ürünler listelenir (Admin → Ürünler → Popüler).
+- **İşlem Kayıtları (silinemez log):** Admin → İşlem Kayıtları. Giriş/çıkış, başarısız girişler, ürün/fiyat/indirim, sipariş, müşteri, destek, yorum ve içerik değişiklikleri; kim, ne zaman, hangi IP, önceki → yeni değer ile saklanır.
+  - Uygulamada kayıtları silen/düzenleyen hiçbir uç nokta yoktur; model de bu işlemleri reddeder.
+  - Her kayıt bir öncekinin imzasını taşır (hash zinciri). “Bütünlüğü doğrula” düğmesi değiştirilmiş/eksik kayıt olursa uyarır.
+  - Her kayıt ayrıca Render günlüklerine (`[audit] #sıra ...`) yazılır.
+  - Ek güvence için MongoDB Atlas’ta uygulama kullanıcısına `audit logs` koleksiyonunda yalnızca `insert`/`find` yetkisi veren özel bir rol tanımlayabilirsiniz.
+  - Gizli bilgiler (bot token vb.) loglara asla yazılmaz.
+
+### Announcement banner, popular packages, hero
+
+* **Duyuru bandı** (Admin -> Site Ayarları -> Duyuru Bandı): 4 looks (kampanya, duyuru, önemli, yeni), title, text, button, and an optional **bitiş tarihi**: the banner shows a real countdown to that time and removes itself when it ends. A live preview is shown while editing; visitors can dismiss it for the session.
+* **Popüler Paketler**: same rule as before (only products marked popular, from every category), now with a category label on each card, swipe strip on phones, grid on larger screens and a fold after six packages.
+* **Hero box** on the home page: animated gradient headline, quick actions, three promise cards, rotating brand visual and a live card for the most-preferred package.
+
+### Latest changes
+
+* **Orders need an account.** Guests who press "Sipariş Ver" are sent to login/register and return to the order afterwards; name and e-mail come from the account (the order form no longer asks for them).
+* **Reviews only from buyers.** A customer can review a product once their order for that product is *teslim edildi* (one review per product, edits go back to moderation). Cards and product pages show the average stars and review count without opening anything (`/api/reviews/summary`).
+* **Navbar** is always visible. The announcement lives in the middle of the navbar (second line on phones) and keeps its optional end-time countdown.
+* **Hero trust numbers**: Discord member / online counts are read from Discord (`DISCORD_BOT_TOKEN` + `DISCORD_GUILD_ID`, or the public invite link of your server as fallback), plus registered customers and delivered orders; values that are zero are hidden.
+
+### Subscription terms
+
+Every product price is the **monthly price**. Customers pick 1 Aylık / 3 Aylık / 6 Aylık / Yıllık on the product page and in the order window; the total is monthly price × months and is calculated on the server (the request only carries the chosen term). In Admin -> Ürünler & Fiyatlar -> (ürün) -> "Abonelik süreleri" you can switch terms on or off per product (none selected = one-time product). Discounts (Eski fiyat) apply to the monthly price. Orders store the term, the monthly price and the total.
+
+
+### E-posta, kupon, ödeme takibi, bakım (yeni)
+
+* **E-posta bildirimleri**: Render'da `RESEND_API_KEY` ve `MAIL_FROM` (Resend'de doğrulanmış alan adı) tanımlanırsa sipariş alındı / durum değişti, destek yanıtı, e-posta doğrulama ve şifre sıfırlama e-postaları gönderilir; yönetici e-postasına yeni sipariş ve destek talebi bildirimi gider. Tanımlı değilse site normal çalışır, e-posta gönderilmez.
+* **Şifre sıfırlama / e-posta doğrulama**: `POST /api/auth/forgot`, `POST /api/auth/reset`, `GET /api/auth/verify`, `POST /api/auth/verify/resend`. Bağlantılar ayrı bir anahtarla imzalanır; sıfırlama bağlantısı 30 dakika geçerli ve tek kullanımlıktır.
+* **Ödeme takibi (manuel)**: siparişte `paymentStatus` (bekliyor / ödendi / iade), müşteriye görünen ödeme ve teslim notu, yalnızca yöneticinin gördüğü iç not. Kart ile otomatik tahsilat (iyzico, PayTR vb.) yoktur.
+* **Kupon kodları**: Admin -> İndirimler -> Kupon Kodları. Yüzde indirim, en az tutar, kullanım limiti, son tarih, kişi başı tek kullanım. Fiyat her zaman sunucuda hesaplanır.
+* **Destek ekran görüntüsü**: müşteri ve yönetici mesajlara en fazla 3 görsel ekleyebilir (`/api/contact/upload`).
+* **Bakım**: Admin -> Bakım & Dışa Aktarma: siparişler / müşteriler / destek talepleri CSV, kullanılmayan görsel temizliği (günlük otomatik), sistem durumu. Her işlem işlem kaydına yazılır.

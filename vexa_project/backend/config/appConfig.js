@@ -52,6 +52,8 @@ module.exports = Object.freeze({
     totpSecret: (process.env.ADMIN_TOTP_SECRET || '').replace(/\s+/g, '').toUpperCase(),
     sessionMinutes: 120,
   },
+  // E-posta bildirimleri (Resend HTTP API). Boş bırakılırsa e-posta gönderimi kapalıdır, site normal çalışır.
+  mail: { apiKey: process.env.RESEND_API_KEY || '', from: (process.env.MAIL_FROM || '').trim() },
   oauth: {
     google: { id: process.env.GOOGLE_CLIENT_ID || '', secret: process.env.GOOGLE_CLIENT_SECRET || '' },
     discord: { id: process.env.DISCORD_CLIENT_ID || '', secret: process.env.DISCORD_CLIENT_SECRET || '' },
