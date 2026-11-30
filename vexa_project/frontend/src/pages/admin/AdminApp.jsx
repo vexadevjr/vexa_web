@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { LayoutDashboard, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText } from 'lucide-react'
+import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { AdminContext, Btn, TextField, Card, useToast } from './ui.jsx'
 import { liveAdmin } from '../../lib/live.js'
@@ -10,6 +10,7 @@ import AuditLog from './AuditLog.jsx'
 import Content from './Content.jsx'
 import PortfolioAdmin from './PortfolioAdmin.jsx'
 import Tickets from './Tickets.jsx'
+import Maintenance from './Maintenance.jsx'
 import { Orders, Reviews, Customers } from './Lists.jsx'
 import logo from '../../assets/vexstar-logo.png'
 
@@ -33,7 +34,7 @@ const GROUPS = [
   },
   {
     title: 'Güvenlik',
-    tabs: [{ id: 'audit', label: 'İşlem Kayıtları', icon: ScrollText }],
+    tabs: [{ id: 'audit', label: 'İşlem Kayıtları', icon: ScrollText }, { id: 'maintenance', label: 'Bakım & Dışa Aktarma', icon: HardDrive }],
   },
   {
     title: 'İçerik',
@@ -44,7 +45,7 @@ const GROUPS = [
   },
 ]
 const TABS = GROUPS.flatMap((g) => g.tabs)
-const SCREENS = { dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
+const SCREENS = { maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
 
 function Login({ onDone }) {
   const [cfg, setCfg] = useState(null)
@@ -109,6 +110,8 @@ export default function AdminApp() {
   const [focus, setFocus] = useState('')
   const [events, setEvents] = useState({ order: 0, ticket: 0, review: 0, user: 0 })
   const [toast, push] = useToast()
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('vx_admin_theme') === 'light' ? 'light' : 'dark' } catch (e) { return 'dark' } })
+  const toggleTheme = () => setTheme((t) => { const n = t === 'light' ? 'dark' : 'light'; try { localStorage.setItem('vx_admin_theme', n) } catch (e) { /* depolama yok */ } return n })
 
   useEffect(() => {
     document.title = 'Yönetim · Vexstar'
@@ -201,7 +204,7 @@ export default function AdminApp() {
   return (
     <AdminContext.Provider value={ctx}>
       {toast}
-      <div className="min-h-screen text-white">
+      <div className={`vx-admin min-h-screen text-white ${theme === 'light' ? 'vx-light' : ''}`}>
         <aside className={`fixed inset-y-0 left-0 z-40 w-[230px] flex flex-col bg-vx-surface border-r border-vx-line transition-transform duration-300 ${menu ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
           <button onClick={() => setMenu(false)} className="lg:hidden absolute top-3 right-3 text-vx-muted" aria-label="Kapat">
             <X className="w-5 h-5" />
@@ -237,6 +240,7 @@ export default function AdminApp() {
             <div className="flex items-center gap-2 text-[11px] text-vx-muted">
               <ShieldCheck className="w-4 h-4 text-emerald-400" /> Oturum 2 saat geçerli
             </div>
+            <Btn variant="ghost" onClick={toggleTheme} className="w-full">{theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />} {theme === 'light' ? 'Koyu tema' : 'Açık tema'}</Btn>
             <Btn variant="ghost" onClick={logout} className="w-full">
               <LogOut className="w-4 h-4" /> Çıkış Yap
             </Btn>

@@ -332,6 +332,7 @@ export default function Products() {
   const [filter, setFilter] = useState('')
   const [search, setSearch] = useState('')
   const [showHidden, setShowHidden] = useState(true)
+  const [sort, setSort] = useState('manual')
   const [editing, setEditing] = useState(focus === 'new' ? null : undefined) // undefined = closed, null = new, object = edit
   const [toast, push] = useToast()
   const products = data ? data.products : []
@@ -396,6 +397,12 @@ export default function Products() {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <input className="h-9 w-56 px-3 rounded-lg bg-vx-surface border border-vx-line text-[13px] text-white outline-none" placeholder="Ürün ara…" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={60} />
           <label className="inline-flex items-center gap-2 text-[13px] text-zinc-200 mr-2"><input type="checkbox" className="accent-violet-500" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Gizlileri göster</label>
+          <select className="h-9 px-2 rounded-lg bg-vx-surface border border-vx-line text-[13px] text-white" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sıralama">
+            <option value="manual">Site sırası</option>
+            <option value="name">Ada göre (A-Z)</option>
+            <option value="price_desc">Fiyat (yüksek → düşük)</option>
+            <option value="price_asc">Fiyat (düşük → yüksek)</option>
+          </select>
           {[['', 'Tümü'], ...catOptions].map(([v, l]) => (
             <Btn key={v || 'all'} variant={filter === v ? 'primary' : 'ghost'} onClick={() => setFilter(v)}>{l}</Btn>
           ))}
@@ -415,7 +422,7 @@ export default function Products() {
               </tr>
             </thead>
             <tbody>
-              {products.filter((p) => (!filter || p.category === filter) && (showHidden || p.active) && (!search || `${p.name} ${p.slug} ${p.subCategory}`.toLowerCase().includes(search.toLowerCase()))).map((p) => (
+              {products.filter((p) => (!filter || p.category === filter) && (showHidden || p.active) && (!search || `${p.name} ${p.slug} ${p.subCategory}`.toLowerCase().includes(search.toLowerCase()))).sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name, 'tr') : sort === 'price_desc' ? (b.price ?? -1) - (a.price ?? -1) : sort === 'price_asc' ? (a.price ?? Infinity) - (b.price ?? Infinity) : 0)).map((p) => (
                 <tr key={p.slug} className="border-b border-vx-line/60 last:border-0">
                   <td className="py-2.5 pr-3">
                     <div className="font-semibold text-white">{p.name}</div>

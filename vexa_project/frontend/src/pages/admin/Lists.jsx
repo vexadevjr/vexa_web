@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Star, BadgeCheck, Trash2 } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { formatPrice, termLabel } from '../../lib/format.js'
-import { Card, Btn, Badge, Empty, Pager, useAdmin, useLoad, useToast, fmtDate, confirmDo } from './ui.jsx'
+import { Card, Btn, Badge, Empty, Pager, TextField, AreaField, SelectField, useAdmin, useLoad, useToast, fmtDate, confirmDo } from './ui.jsx'
 
 const ORDER_STATUS = [
   ['yeni', 'Yeni'],
@@ -15,6 +15,9 @@ const ORDER_STATUS = [
 const NEXT = { yeni: ['onaylandi', 'Onayla'], onaylandi: ['hazirlaniyor', 'Hazırlamaya başla'], hazirlaniyor: ['teslim-edildi', 'Teslim edildi olarak işaretle'] }
 const STATUS_TONE = { yeni: 'amber', onaylandi: 'blue', hazirlaniyor: 'blue', 'teslim-edildi': 'green', iptal: 'red' }
 const STATUS_NAME = Object.fromEntries(ORDER_STATUS)
+const PAYMENT = [['bekliyor', 'Ödeme bekliyor'], ['odendi', 'Ödendi'], ['iade', 'İade edildi']]
+const PAY_TONE = { bekliyor: 'amber', odendi: 'green', iade: 'gray' }
+const PAY_NAME = Object.fromEntries(PAYMENT)
 
 function SecretCell({ o, f, onPurged }) {
   const [val, setVal] = useState('')
@@ -54,7 +57,56 @@ function SecretCell({ o, f, onPurged }) {
   )
 }
 
-function OrderRow({ o, onChange, selected, onSelect, onDelete }) {
+// Ödeme durumu + müşteriye görünen notlar + yalnızca yöneticinin gördüğü iç not
+function OrderExtras({ o, notify, reload }) {
+  const [f, setF] = useState({ paymentNote: o.paymentNote || '', deliveryInfo: o.deliveryInfo || '', adminNote: o.adminNote || '' })
+  const [busy, setBusy] = useState('')
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
+  async function pay(status) {
+    setBusy('pay')
+    try {
+      await admin.setPayment(o.orderNo, status)
+      notify(`Ödeme durumu: ${PAY_NAME[status]}`)
+      reload()
+    } catch (e) {
+      notify(e.message, 'err')
+    } finally {
+      setBusy('')
+    }
+  }
+  async function save() {
+    setBusy('meta')
+    try {
+      await admin.setOrderMeta(o.orderNo, f)
+      notify('Notlar kaydedildi. Müşteriye görünenler anında yansır.')
+      reload()
+    } catch (e) {
+      notify(e.message, 'err')
+    } finally {
+      setBusy('')
+    }
+  }
+  return (
+    <div className="rounded-xl border border-vx-line bg-vx-card p-4 space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h4 className="text-[12px] font-bold uppercase tracking-[0.14em] text-vx-accent-text">Ödeme</h4>
+        <Badge tone={PAY_TONE[o.paymentStatus || 'bekliyor']}>{PAY_NAME[o.paymentStatus || 'bekliyor']}</Badge>
+        {o.paidAt && <span className="text-[12px] text-vx-muted">{fmtDate(o.paidAt)}</span>}
+        <div className="ml-auto flex flex-wrap gap-2">
+          {PAYMENT.filter(([v]) => v !== (o.paymentStatus || 'bekliyor')).map(([v, l]) => <Btn key={v} variant={v === 'odendi' ? 'success' : 'ghost'} disabled={busy === 'pay'} onClick={() => confirmDo(`${o.orderNo} ödeme durumu “${l}” yapılsın mı?`) && pay(v)}>{l} olarak işaretle</Btn>)}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <AreaField label="Müşteriye gösterilen ödeme bilgisi" hint="Örn: IBAN, açıklama kodu veya ödeme bağlantısı. Müşteri “Siparişlerim” sayfasında görür." value={f.paymentNote} onChange={set('paymentNote')} rows={3} max={600} />
+        <AreaField label="Müşteriye gösterilen teslim bilgisi" hint="Dosya / erişim bağlantısı, kurulum notu. Teslimden sonra müşteri görür." value={f.deliveryInfo} onChange={set('deliveryInfo')} rows={3} max={2000} />
+      </div>
+      <AreaField label="Yönetici iç notu (müşteri görmez)" value={f.adminNote} onChange={set('adminNote')} rows={2} max={1000} />
+      <div><Btn onClick={save} disabled={busy === 'meta'}>{busy === 'meta' ? 'Kaydediliyor…' : 'Notları kaydet'}</Btn></div>
+    </div>
+  )
+}
+
+function OrderRow({ o, onChange, selected, onSelect, onDelete, notify, reload }) {
   const [open, setOpen] = useState(false)
   const next = NEXT[o.status]
   return (
@@ -68,7 +120,7 @@ function OrderRow({ o, onChange, selected, onSelect, onDelete }) {
         </div>
         <div className="text-[13px] text-zinc-200 min-w-[140px]">{o.customer.name}<div className="text-[12px] text-vx-muted break-all">{o.customer.email}</div></div>
         <div className="text-[15px] font-bold tabular-nums text-white">{formatPrice(o.price)}</div>
-        <Badge tone={STATUS_TONE[o.status]}>{STATUS_NAME[o.status]}</Badge>
+        <div className="flex flex-wrap items-center gap-1.5"><Badge tone={STATUS_TONE[o.status]}>{STATUS_NAME[o.status]}</Badge>{o.status !== 'iptal' && <Badge tone={PAY_TONE[o.paymentStatus || 'bekliyor']}>{PAY_NAME[o.paymentStatus || 'bekliyor']}</Badge>}</div>
       </button>
       </div>
       {open && (
@@ -101,6 +153,8 @@ function OrderRow({ o, onChange, selected, onSelect, onDelete }) {
               </dl>
             </div>
           )}
+          {o.couponCode && <div className="text-[12.5px] text-emerald-400">Kupon: {o.couponCode} (%{o.couponPercent})</div>}
+          <OrderExtras o={o} notify={notify} reload={reload} />
           {(o.history || []).length > 0 && (
             <ol className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-vx-muted">
               {o.history.map((h, i) => <li key={i}><b className="text-zinc-200">{STATUS_NAME[h.status] || h.status}</b> · {fmtDate(h.at)}</li>)}
@@ -126,7 +180,10 @@ export function Orders() {
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
   const [page, setPage] = useState(1)
-  const { data, loading, reload } = useLoad(() => admin.orders({ status, q: applied, page }), [status, applied, page], ['order'])
+  const [fl, setFl] = useState({ from: '', to: '', product: '', payment: '', sort: 'new' })
+  const setF = (k) => (v) => { setPage(1); setFl((x) => ({ ...x, [k]: v })) }
+  const { data: pdata } = useLoad(() => admin.products(), [])
+  const { data, loading, reload } = useLoad(() => admin.orders({ status, q: applied, page, ...fl }), [status, applied, page, fl.from, fl.to, fl.product, fl.payment, fl.sort], ['order'])
   const [toast, push] = useToast()
 
   async function change(no, v, refreshOnly = false) {
@@ -176,6 +233,14 @@ export function Orders() {
       }
     >
       {toast}
+      <div className="mb-4 grid grid-cols-2 items-end gap-3 lg:grid-cols-6">
+        <TextField label="Başlangıç tarihi" type="date" value={fl.from} onChange={setF('from')} />
+        <TextField label="Bitiş tarihi" type="date" value={fl.to} onChange={setF('to')} />
+        <SelectField label="Ürün" value={fl.product} onChange={setF('product')} options={[['', 'Tüm ürünler'], ...((pdata && pdata.products) || []).map((p) => [p.slug, p.name])]} />
+        <SelectField label="Ödeme" value={fl.payment} onChange={setF('payment')} options={[['', 'Tümü'], ...PAYMENT]} />
+        <SelectField label="Sıralama" value={fl.sort} onChange={setF('sort')} options={[['new', 'En yeni'], ['old', 'En eski'], ['price_desc', 'Tutar (yüksek → düşük)'], ['price_asc', 'Tutar (düşük → yüksek)']]} />
+        <Btn variant="ghost" className="h-11" onClick={() => { setPage(1); setFl({ from: '', to: '', product: '', payment: '', sort: 'new' }) }}>Filtreleri temizle</Btn>
+      </div>
       <div className="mb-5 flex flex-wrap gap-2">
         {[['', 'Tümü', all], ...ORDER_STATUS.map(([v, l]) => [v, l, counts[v] || 0])].map(([v, l, n]) => (
           <Btn key={v || 'all'} variant={status === v ? 'primary' : 'ghost'} onClick={() => { setStatus(v); setPage(1) }}>{l} <span className="opacity-70">({n})</span></Btn>
@@ -190,7 +255,7 @@ export function Orders() {
           {picked.length > 0 && <><Btn variant="ghost" onClick={() => setPicked([])}>Seçimi temizle</Btn><Btn variant="danger" onClick={() => removeMany(picked, `${picked.length} sipariş KALICI olarak silinsin mi?\n\nBu işlem geri alınamaz; silinen siparişlerin özeti İşlem Kayıtları’na yazılır.`)}><Trash2 className="h-3.5 w-3.5" /> Seçilenleri sil ({picked.length})</Btn></>}
         </div>
       )}
-      <ul className="space-y-3">{data && data.orders.map((o) => <OrderRow key={o.orderNo} o={o} onChange={change} selected={picked.includes(o.orderNo)} onSelect={select} onDelete={removeOne} />)}</ul>
+      <ul className="space-y-3">{data && data.orders.map((o) => <OrderRow key={o.orderNo} o={o} onChange={change} selected={picked.includes(o.orderNo)} onSelect={select} onDelete={removeOne} notify={push} reload={reload} />)}</ul>
       {data && <Pager page={page} total={data.total} perPage={data.perPage} onPage={setPage} />}
       <p className="mt-4 text-[11px] text-slate-500">Bir siparişe tıklayarak müşteri bilgilerini, notunu, durum geçmişini ve sözleşme onay kaydını görebilirsiniz. “Teslim edildi” durumu yorumlardaki “Doğrulanmış müşteri” rozetine yansır; durum değişiklikleri müşterinin “Siparişlerim” sayfasındaki zaman çizelgesinde görünür.</p>
     </Card>
@@ -271,7 +336,8 @@ export function Customers() {
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
-  const { data, loading, reload } = useLoad(() => admin.users({ page, status, q: applied }), [page, status, applied], ['user', 'order'])
+  const [sort, setSort] = useState('new')
+  const { data, loading, reload } = useLoad(() => admin.users({ page, status, q: applied, sort }), [page, status, applied, sort], ['user', 'order'])
   const [toast, push] = useToast()
 
   async function block(u) {
@@ -303,6 +369,11 @@ export function Customers() {
           <select className="h-9 px-2 rounded-lg bg-vx-surface border border-vx-line text-[13px] text-white" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} aria-label="Durum">
             <option value="">Tümü</option>
             <option value="blocked">Engellenenler</option>
+          </select>
+          <select className="h-9 px-2 rounded-lg bg-vx-surface border border-vx-line text-[13px] text-white" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1) }} aria-label="Sıralama">
+            <option value="new">En yeni</option>
+            <option value="old">En eski</option>
+            <option value="name">Ada göre (A-Z)</option>
           </select>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(q.trim()) }}>
             <input className="h-9 w-44 px-3 rounded-lg bg-vx-surface border border-vx-line text-[13px] text-white outline-none" placeholder="Ad veya e-posta…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} />

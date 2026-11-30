@@ -3,8 +3,8 @@ import { ShieldCheck, ShieldAlert } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { Card, Btn, Badge, Empty, Pager, SelectField, TextField, useLoad, fmtDate } from './ui.jsx'
 
-const CATS = [['', 'Tümü'], ['oturum', 'Oturum'], ['urun', 'Ürün'], ['indirim', 'İndirim'], ['siparis', 'Sipariş'], ['musteri', 'Müşteri'], ['destek', 'Destek'], ['yorum', 'Yorum'], ['icerik', 'İçerik']]
-const TONE = { oturum: 'gray', urun: 'blue', indirim: 'amber', siparis: 'green', musteri: 'red', destek: 'blue', yorum: 'gray', icerik: 'blue' }
+const CATS = [['', 'Tümü'], ['oturum', 'Oturum'], ['urun', 'Ürün'], ['indirim', 'İndirim'], ['siparis', 'Sipariş'], ['musteri', 'Müşteri'], ['destek', 'Destek'], ['yorum', 'Yorum'], ['icerik', 'İçerik'], ['sistem', 'Sistem']]
+const TONE = { oturum: 'gray', urun: 'blue', indirim: 'amber', siparis: 'green', musteri: 'red', destek: 'blue', yorum: 'gray', icerik: 'blue', sistem: 'amber' }
 
 function Details({ d }) {
   if (!d) return null

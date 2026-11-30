@@ -25,6 +25,11 @@ const BADGE = {
   'teslim-edildi': ['Teslim edildi', 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'],
   iptal: ['İptal edildi', 'bg-rose-500/15 border-rose-500/40 text-rose-300'],
 }
+const PAY = {
+  bekliyor: ['Ödeme bekleniyor', 'border-amber-500/40 bg-amber-500/15 text-amber-300'],
+  odendi: ['Ödendi', 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'],
+  iade: ['İade edildi', 'border-zinc-500/40 bg-zinc-500/15 text-zinc-300'],
+}
 const FILTERS = [['active', 'Aktif'], ['done', 'Tamamlanan'], ['cancelled', 'İptal'], ['all', 'Tümü']]
 const group = (s) => (s === 'teslim-edildi' ? 'done' : s === 'iptal' ? 'cancelled' : 'active')
 
@@ -140,6 +145,25 @@ function OrderCard({ order, onCancel }) {
       </dl>
 
       <Timeline order={order} />
+
+      {order.status !== 'iptal' && (
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-vx-surface border border-vx-line p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[13px] font-semibold text-white">Ödeme</span>
+              <span className={`inline-flex h-7 items-center rounded-full border px-3 text-[12px] font-semibold ${(PAY[order.paymentStatus] || PAY.bekliyor)[1]}`}>{(PAY[order.paymentStatus] || PAY.bekliyor)[0]}</span>
+            </div>
+            {order.couponCode && <div className="mt-2 text-[12.5px] text-emerald-400">Kupon: {order.couponCode} (%{order.couponPercent} indirim)</div>}
+            {order.paymentNote ? <p className="mt-2 whitespace-pre-line break-words text-[13px] leading-relaxed text-zinc-200">{order.paymentNote}</p> : (order.paymentStatus || 'bekliyor') === 'bekliyor' && <p className="mt-2 text-[12.5px] text-vx-muted">Siparişiniz onaylandığında ödeme bilgileri burada ve e-posta ile iletilir.</p>}
+          </div>
+          {order.deliveryInfo && (
+            <div className="rounded-xl bg-vx-surface border border-vx-line p-4">
+              <div className="text-[13px] font-semibold text-white">Teslim bilgileri</div>
+              <p className="mt-2 whitespace-pre-line break-words text-[13px] leading-relaxed text-zinc-200">{order.deliveryInfo}</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {(order.fields || []).length > 0 && (
         <div className="mt-5 rounded-xl bg-vx-surface border border-vx-line p-4">

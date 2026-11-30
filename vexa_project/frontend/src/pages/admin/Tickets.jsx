@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { admin } from '../../lib/adminApi.js'
+import ImageAttach from '../../components/ImageAttach.jsx'
 import { Card, Btn, Badge, Empty, Pager, AreaField, SelectField, useAdmin, useLoad, useToast, fmtDate, confirmDo } from './ui.jsx'
 
 const CANNED = [
@@ -16,6 +17,7 @@ function Detail({ ticketNo, onChanged, onGone }) {
   const { refreshCounts } = useAdmin()
   const { data, error, reload } = useLoad(() => admin.ticket(ticketNo), [ticketNo], ['ticket'])
   const [text, setText] = useState('')
+  const [images, setImages] = useState([])
   const [busy, setBusy] = useState(false)
   const [toast, push] = useToast()
 
@@ -26,8 +28,9 @@ function Detail({ ticketNo, onChanged, onGone }) {
   async function send() {
     setBusy(true)
     try {
-      await admin.replyTicket(t.ticketNo, text)
+      await admin.replyTicket(t.ticketNo, text, images)
       setText('')
+      setImages([])
       push('Yanıt gönderildi. Müşteri panelinde / talep takibinde görecek.')
       await reload()
       onChanged()
@@ -57,12 +60,13 @@ function Detail({ ticketNo, onChanged, onGone }) {
     }
   }
 
-  const bubble = (from, body, at, key) => (
+  const bubble = (from, body, at, key, imgs = []) => (
     <div key={key} className={`max-w-[92%] rounded-xl px-4 py-3 text-[13px] leading-relaxed ${from === 'admin' ? 'bg-vx-accent/20 border border-vx-accent/40 ml-auto' : 'bg-vx-surface border border-vx-line'}`}>
       <div className="text-[11px] mb-1 text-vx-muted">
         {from === 'admin' ? 'Siz (yönetici)' : t.name} · {fmtDate(at)}
       </div>
       <div className="whitespace-pre-wrap break-words text-slate-100">{body}</div>
+      {imgs.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{imgs.map((src) => <a key={src} href={src} target="_blank" rel="noopener noreferrer"><img src={src} alt="Ek görsel" className="h-24 w-24 rounded-lg border border-vx-line object-cover" /></a>)}</div>}
     </div>
   )
 
@@ -80,8 +84,8 @@ function Detail({ ticketNo, onChanged, onGone }) {
       </div>
 
       <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
-        {bubble('user', t.message, t.createdAt, 'first')}
-        {t.replies.map((r, i) => bubble(r.from, r.text, r.at, i))}
+        {bubble('user', t.message, t.createdAt, 'first', t.images || [])}
+        {t.replies.map((r, i) => bubble(r.from, r.text, r.at, i, r.images || []))}
       </div>
 
       <label className="block">
@@ -92,6 +96,7 @@ function Detail({ ticketNo, onChanged, onGone }) {
         </select>
       </label>
       <AreaField label="Müşteriye yanıt" value={text} onChange={setText} rows={4} max={3000} placeholder="Yanıtınız müşterinin destek panelinde görünür…" />
+      <ImageAttach value={images} onChange={setImages} upload={(d) => admin.uploadMedia(d)} />
       <div className="flex flex-wrap items-center gap-2">
         <Btn onClick={send} disabled={busy || text.trim().length < 2}>
           {busy ? 'Gönderiliyor…' : 'Yanıtı Gönder'}

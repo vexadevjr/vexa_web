@@ -39,6 +39,7 @@ export function AppProvider({ children }) {
   const [checking, setChecking] = useState(() => Boolean(tokenStore.get()) && !readUser())
   const [authOpen, setAuthOpen] = useState(false)
   const [authTab, setAuthTab] = useState('login')
+  const [resetToken, setResetToken] = useState('') // /?reset=<e-posta bağlantısı> ile gelen şifre sıfırlama anahtarı
   const [orderItems, setOrderItems] = useState(null) // [{ key, product, months }] — tek ürün ya da tüm sepet
   const [cart, setCart] = useState(readCart)
   const [cartOpen, setCartOpen] = useState(false)
@@ -125,9 +126,13 @@ export function AppProvider({ children }) {
     const params = new URLSearchParams(window.location.search)
     const code = params.get('oauth')
     const failure = params.get('auth_error')
-    if (!code && !failure) return
+    const reset = params.get('reset')
+    if (!code && !failure && !reset) return
     window.history.replaceState(null, '', window.location.pathname + window.location.hash)
-    if (code) {
+    if (reset) {
+      setResetToken(reset.slice(0, 2000))
+      setAuthOpen(true)
+    } else if (code) {
       api
         .exchange(code)
         .then(finishAuth)
@@ -200,11 +205,11 @@ export function AppProvider({ children }) {
   const value = useMemo(
     () => ({
       user, setUser, checking, login, register, logout,
-      authOpen, authTab, authNotice, openAuth, closeAuth,
+      authOpen, authTab, authNotice, openAuth, closeAuth, resetToken, clearResetToken: () => setResetToken(''),
       orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, live, liveEvent,
       setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey,
     }),
-    [user, setUser, checking, login, register, logout, authOpen, authTab, authNotice, openAuth, closeAuth, orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey, live, liveEvent]
+    [user, setUser, checking, login, register, logout, authOpen, authTab, authNotice, openAuth, closeAuth, resetToken, orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey, live, liveEvent]
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

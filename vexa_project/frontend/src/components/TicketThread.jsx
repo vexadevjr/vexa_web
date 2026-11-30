@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Send } from 'lucide-react'
+import ImageAttach from './ImageAttach.jsx'
 import Button from './Button.jsx'
 import { inputCls } from './Field.jsx'
 import { siteConfig } from '../config/siteConfig.js'
@@ -20,7 +21,7 @@ export const StatusChip = ({ status }) => (
 const day = (iso) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
 const hour = (iso) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
 
-function Bubble({ mine, text, at }) {
+function Bubble({ mine, text, at, images = [] }) {
   return (
     <div className={`flex items-end gap-2.5 ${mine ? 'flex-row-reverse' : ''}`}>
       <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-full text-[11px] font-bold ${mine ? 'bg-vx-surface border border-vx-line text-zinc-200' : 'bg-vx-accent/25 border border-vx-accent/50'}`}>
@@ -29,6 +30,7 @@ function Bubble({ mine, text, at }) {
       <div className={`max-w-[82%] rounded-2xl px-4 py-3 ${mine ? 'rounded-br-md bg-vx-accent text-white' : 'rounded-bl-md bg-vx-surface border border-vx-line text-zinc-100'}`}>
         <div className={`text-[12px] font-semibold mb-1 ${mine ? 'text-white/80' : 'text-vx-accent-soft'}`}>{mine ? 'Siz' : 'Vexstar Destek'}</div>
         <div className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">{text}</div>
+        {images.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{images.map((src) => <a key={src} href={src} target="_blank" rel="noopener noreferrer"><img src={src} alt="Ek görsel" className="h-24 w-24 rounded-lg border border-white/10 object-cover" /></a>)}</div>}
         <div className={`mt-1.5 text-[11px] ${mine ? 'text-white/70' : 'text-vx-muted'}`}>{hour(at)}</div>
       </div>
     </div>
@@ -36,12 +38,13 @@ function Bubble({ mine, text, at }) {
 }
 
 // A support conversation: request details on top, chat-style messages with date separators, reply box at the bottom.
-export default function TicketThread({ ticket, onReply }) {
+export default function TicketThread({ ticket, onReply, canAttach = false }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const endRef = useRef(null)
-  const messages = [{ mine: true, text: ticket.message, at: ticket.createdAt }, ...ticket.replies.map((r) => ({ mine: r.from === 'user', text: r.text, at: r.at }))]
+  const [images, setImages] = useState([])
+  const messages = [{ mine: true, text: ticket.message, at: ticket.createdAt, images: ticket.images || [] }, ...ticket.replies.map((r) => ({ mine: r.from === 'user', text: r.text, at: r.at, images: r.images || [] }))]
 
   useEffect(() => {
     if (endRef.current) endRef.current.scrollIntoView({ block: 'nearest' })
@@ -53,8 +56,9 @@ export default function TicketThread({ ticket, onReply }) {
     setBusy(true)
     setError('')
     try {
-      await onReply(text)
+      await onReply(text, images)
       setText('')
+      setImages([])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -105,6 +109,7 @@ export default function TicketThread({ ticket, onReply }) {
           maxLength={3000}
           placeholder="Yanıtınızı yazın…"
         />
+        {canAttach && <ImageAttach value={images} onChange={setImages} />}
         {error && <p role="alert" className="text-[13px] text-rose-400">{error}</p>}
         <div className="flex items-center justify-between gap-3">
           <Link to={siteConfig.routes.contact} className="text-[12px] text-vx-muted hover:text-white">Yeni talep oluştur</Link>

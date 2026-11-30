@@ -225,9 +225,9 @@ export default function Dashboard() {
         ))}
         <div className="col-span-2 lg:col-span-1 flex h-full flex-col p-4 rounded-2xl bg-gradient-to-br from-vx-accent/30 to-vx-card border border-vx-accent/40">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-vx-accent-soft"><Wallet className="w-5 h-5" /></span>
-          <div className="mt-4 text-2xl font-black leading-none tabular-nums text-white">{ov ? formatPrice(ov.revenue.total) : '…'}</div>
-          <div className="mt-1.5 text-[12px] text-zinc-200">Toplam sipariş tutarı</div>
-          <div className="text-[11px] text-vx-muted">{ov ? ov.revenue.count : 0} sipariş · iptaller hariç</div>
+          <div className="mt-4 text-2xl font-black leading-none tabular-nums text-white">{ov ? formatPrice(ov.revenue.paid ? ov.revenue.paid.total : ov.revenue.total) : '…'}</div>
+          <div className="mt-1.5 text-[12px] text-zinc-200">Tahsil edilen tutar</div>
+          <div className="text-[11px] text-vx-muted">{ov && ov.revenue.pending ? `Bekleyen ${formatPrice(ov.revenue.pending.total)} · ${ov.revenue.pending.count} sipariş` : ''}</div>
         </div>
       </div>
 

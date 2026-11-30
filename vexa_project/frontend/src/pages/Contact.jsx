@@ -11,6 +11,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { api } from '../lib/api.js'
 import { useSite } from '../context/SiteContext.jsx'
 import TicketLookup from '../components/TicketLookup.jsx'
+import ImageAttach from '../components/ImageAttach.jsx'
 
 const SUBJECTS = ['Sipariş Hakkında', 'Teknik Destek', 'Fiyat Teklifi', 'Diğer']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -38,6 +39,7 @@ function ContactPage({ topic, order }) {
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
   const [ticket, setTicket] = useState('')
+  const [images, setImages] = useState([])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -53,7 +55,7 @@ function ContactPage({ topic, order }) {
 
     setBusy(true)
     try {
-      const data = await api.contact(form)
+      const data = await api.contact({ ...form, images })
       setTicket(data.ticketNo)
     } catch (err) {
       setErrors(err.errors || {})
@@ -104,6 +106,7 @@ function ContactPage({ topic, order }) {
                   <textarea className={`${inputCls} h-36 py-3 resize-none`} value={form.message} onChange={set('message')} maxLength={3000} />
                 </Field>
               </div>
+              {user && <div className="sm:col-span-2"><ImageAttach value={images} onChange={setImages} /></div>}
 
               {serverError && (
                 <p role="alert" className="sm:col-span-2 text-[13px] text-rose-400">

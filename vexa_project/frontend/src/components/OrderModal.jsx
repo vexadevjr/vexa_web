@@ -69,6 +69,10 @@ export default function OrderModal({ onClose }) {
   const [legalError, setLegalError] = useState('')
   const [results, setResults] = useState({}) // key -> { orderNo, productName } | { error }
   const [busy, setBusy] = useState(false)
+  const [couponInput, setCouponInput] = useState('')
+  const [coupon, setCoupon] = useState(null) // { code, percent, minTotal }
+  const [couponMsg, setCouponMsg] = useState(null)
+  const [couponBusy, setCouponBusy] = useState(false)
 
   useEffect(() => {
     const prev = document.body.style.overflow
@@ -92,9 +96,11 @@ export default function OrderModal({ onClose }) {
         const total = ok ? (terms.length ? discountedTotalFor(p.price, mm, termDiscounts) : base) : 0
         const old = ok ? Math.max(base, sale ? totalFor(sale.old, mm) : 0) : 0
         const list = old
-        return { ...l, p, terms, mm, sale, ok, total, old, list, termPct: terms.length ? Number(termDiscounts[mm]) || 0 : 0, result: results[l.key] }
+        const cPct = coupon && ok && total >= (coupon.minTotal || 0) ? coupon.percent : 0
+        const couponAmt = Math.round(total * cPct) / 100
+        return { ...l, p, terms, mm, sale, ok, total, old, list, couponAmt, cPct, termPct: terms.length ? Number(termDiscounts[mm]) || 0 : 0, result: results[l.key] }
       }),
-    [lines, products, termDiscounts, results]
+    [lines, products, termDiscounts, results, coupon]
   )
 
   if (!user || !orderItems) return null
@@ -102,8 +108,10 @@ export default function OrderModal({ onClose }) {
   const pending = rows.filter((r) => r.ok && !(r.result && r.result.orderNo))
   const placed = rows.filter((r) => r.result && r.result.orderNo)
   const sumOld = pending.reduce((a, r) => a + r.list, 0)
-  const sumTotal = pending.reduce((a, r) => a + r.total, 0)
-  const saving = Math.max(0, Math.round((sumOld - sumTotal) * 100) / 100)
+  const sumPre = pending.reduce((a, r) => a + r.total, 0)
+  const sumCoupon = Math.round(pending.reduce((a, r) => a + r.couponAmt, 0) * 100) / 100
+  const sumTotal = Math.round((sumPre - sumCoupon) * 100) / 100
+  const saving = Math.max(0, Math.round((sumOld - sumPre) * 100) / 100)
   const allDone = rows.length > 0 && placed.length > 0 && pending.length === 0
 
   const setMonths = (key, m) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, months: m } : l)))
@@ -129,6 +137,22 @@ export default function OrderModal({ onClose }) {
     return Object.keys(next).length === 0
   }
 
+  async function applyCoupon() {
+    if (!couponInput.trim() || couponBusy) return
+    setCouponBusy(true)
+    setCouponMsg(null)
+    try {
+      const c = await api.checkCoupon(couponInput.trim())
+      setCoupon(c)
+      setCouponMsg({ ok: true, text: `%${c.percent} indirim kuponu uygulandı${c.minTotal ? ` (en az ${formatPrice(c.minTotal)} tutarındaki siparişlerde)` : ''}.` })
+    } catch (err) {
+      setCoupon(null)
+      setCouponMsg({ ok: false, text: err.message })
+    } finally {
+      setCouponBusy(false)
+    }
+  }
+
   function toInfo() {
     if (validateAll()) setStep(3)
   }
@@ -143,7 +167,7 @@ export default function OrderModal({ onClose }) {
     let failedFields = false
     for (const r of pending) {
       try {
-        const data = await api.createOrder({ productSlug: r.p.slug, note, fields: extra[r.key] || {}, termMonths: r.terms.length ? r.mm : 1, legalAccepted: true })
+        const data = await api.createOrder({ productSlug: r.p.slug, note, fields: extra[r.key] || {}, termMonths: r.terms.length ? r.mm : 1, legalAccepted: true, couponCode: coupon ? coupon.code : undefined })
         setResults((x) => ({ ...x, [r.key]: { orderNo: data.order.orderNo, productName: data.order.productName } }))
         completeCartKey(r.key)
       } catch (err) {
@@ -261,6 +285,7 @@ export default function OrderModal({ onClose }) {
                   {pending.map((r) => (
                     <div key={r.key} className="px-4 py-3.5 sm:px-5">
                       <div className="flex items-start justify-between gap-4"><div className="min-w-0"><div className="text-[14px] font-semibold text-white">{r.p.name}</div><div className="text-[12px] text-vx-muted">{r.terms.length ? `${termLabel(r.mm)} · aylık ${formatPrice(r.p.price)}` : 'Tek seferlik'}</div></div><Money old={r.old} now={r.total} /></div>
+                      {r.couponAmt > 0 && <div className="mt-1 text-right text-[12px] font-semibold text-emerald-400">Kupon ({coupon.code}) −{formatPrice(r.couponAmt)}</div>}
                       {filled(r).length > 0 && <dl className="mt-2 grid gap-x-6 gap-y-0.5 text-[12px] sm:grid-cols-2">{filled(r).map(({ d, v }) => <div key={d.key} className="flex gap-1.5"><dt className="text-vx-muted">{d.label}:</dt><dd className="truncate text-zinc-200">{v}</dd></div>)}</dl>}
                       {r.result && r.result.error && <p role="alert" className="mt-2 text-[12.5px] text-rose-300">{r.result.error}</p>}
                     </div>
@@ -268,6 +293,14 @@ export default function OrderModal({ onClose }) {
                   <div className="grid gap-x-6 gap-y-1 px-4 py-3.5 text-[13px] sm:grid-cols-2 sm:px-5"><div><span className="text-vx-muted">Sipariş sahibi: </span><span className="text-zinc-100">{user.name}</span></div><div className="min-w-0"><span className="text-vx-muted">E-posta: </span><span className="break-all text-zinc-100">{user.email}</span></div>{note.trim() && <div className="sm:col-span-2"><span className="text-vx-muted">Not: </span><span className="text-zinc-100">{note.length > 120 ? `${note.slice(0, 120)}…` : note}</span></div>}</div>
                 </div>
                 <button type="button" onClick={() => setStep(2)} className="text-[12.5px] font-semibold text-vx-accent-text hover:text-vx-accent-soft">Bilgileri düzenle</button>
+                <div className="rounded-xl border border-vx-line bg-vx-surface p-3.5">
+                  <label htmlFor="coupon" className="text-[12.5px] font-semibold text-zinc-200">Promosyon kodu</label>
+                  <div className="mt-2 flex gap-2">
+                    <input id="coupon" className={`${inputCls} uppercase`} value={couponInput} onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); if (coupon) { setCoupon(null); setCouponMsg(null) } }} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), applyCoupon())} placeholder="Kodunuz varsa yazın" maxLength={30} autoComplete="off" />
+                    <Button type="button" variant="secondary" size="md" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim()}>{couponBusy ? '…' : 'Uygula'}</Button>
+                  </div>
+                  {couponMsg && <p role={couponMsg.ok ? 'status' : 'alert'} className={`mt-2 text-[12.5px] ${couponMsg.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{couponMsg.text}</p>}
+                </div>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-vx-line bg-vx-surface p-3.5">
                   <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setLegalError('') }} className="mt-1 h-4 w-4 shrink-0 accent-violet-500" />
                   <span className="text-[13px] leading-relaxed text-zinc-200">
@@ -300,6 +333,7 @@ export default function OrderModal({ onClose }) {
             <div className="pt-2">
               <Sum k={`Ürünler (${pending.length})`} v={formatPrice(sumOld)} />
               {saving > 0 && <Sum k="Toplam indirim" v={`−${formatPrice(saving)}`} tone="text-emerald-400" />}
+              {sumCoupon > 0 && <Sum k={`Kupon (${coupon.code})`} v={`−${formatPrice(sumCoupon)}`} tone="text-emerald-400" />}
               <div className="mt-1 flex items-baseline justify-between border-t border-vx-line pt-3"><span className="text-[14px] font-semibold text-white">Ödenecek tutar</span><span className="text-[24px] font-black tabular-nums text-white">{formatPrice(sumTotal)}</span></div>
             </div>
             {saving > 0 && <div className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-center text-[12px] font-semibold text-emerald-300">{formatPrice(saving)} tasarruf ediyorsunuz</div>}

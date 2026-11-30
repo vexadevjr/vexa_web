@@ -6,14 +6,76 @@ import TrustBadges from './TrustBadges.jsx'
 import { DiscordIcon, GoogleIcon } from './Icons.jsx'
 import { Link } from 'react-router-dom'
 import { siteConfig } from '../config/siteConfig.js'
+import { api } from '../lib/api.js'
 import { useApp } from '../context/AppContext.jsx'
 import vLogo from '../assets/vexstar-logo.png'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
+// Şifremi unuttum (e-posta ile bağlantı iste) ve e-postadaki bağlantıdan yeni şifre belirleme
+function PasswordHelp({ mode, token, onClose, onBack }) {
+  const [email, setEmail] = useState('')
+  const [pw, setPw] = useState({ a: '', b: '' })
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null) // { ok, text }
+
+  async function submit(e) {
+    e.preventDefault()
+    setMsg(null)
+    if (mode === 'forgot') {
+      if (!EMAIL.test(email.trim())) return setMsg({ ok: false, text: 'Geçerli bir e-posta adresi girin.' })
+      setBusy(true)
+      try {
+        const d = await api.forgotPassword(email.trim())
+        setMsg({ ok: d.ok !== false, text: d.message })
+      } catch (err) {
+        setMsg({ ok: false, text: err.message })
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    if (pw.a.length < 8) return setMsg({ ok: false, text: 'Şifre en az 8 karakter olmalıdır.' })
+    if (pw.a !== pw.b) return setMsg({ ok: false, text: 'Şifreler eşleşmiyor.' })
+    setBusy(true)
+    try {
+      const d = await api.resetPassword(token, pw.a)
+      setMsg({ ok: true, text: d.message, done: true })
+    } catch (err) {
+      setMsg({ ok: false, text: err.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={mode === 'forgot' ? 'Şifremi unuttum' : 'Yeni şifre belirle'} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {mode === 'forgot' ? (
+          <>
+            <p className="text-[13.5px] leading-relaxed text-vx-muted">Hesabınızın e-posta adresini yazın; şifre sıfırlama bağlantısını size gönderelim. Bağlantı 30 dakika geçerlidir.</p>
+            <Field label="E-posta"><input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={254} /></Field>
+          </>
+        ) : (
+          <>
+            <Field label="Yeni şifre"><input className={inputCls} type="password" value={pw.a} onChange={(e) => setPw((p) => ({ ...p, a: e.target.value }))} autoComplete="new-password" maxLength={128} /></Field>
+            <Field label="Yeni şifre (tekrar)"><input className={inputCls} type="password" value={pw.b} onChange={(e) => setPw((p) => ({ ...p, b: e.target.value }))} autoComplete="new-password" maxLength={128} /></Field>
+          </>
+        )}
+        {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-[13px] ${msg.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{msg.text}</p>}
+        <div className="flex flex-wrap gap-3">
+          {msg && msg.done ? <Button type="button" onClick={onBack}>Giriş yap</Button> : <Button type="submit" disabled={busy}>{busy ? 'Lütfen bekleyin…' : mode === 'forgot' ? 'Bağlantı gönder' : 'Şifreyi kaydet'}</Button>}
+          <Button type="button" variant="secondary" onClick={onBack}>Girişe dön</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export default function AuthModal() {
-  const { authTab, authNotice, closeAuth, login, register } = useApp()
+  const { authTab, authNotice, closeAuth, login, register, resetToken, clearResetToken } = useApp()
   const [tab, setTab] = useState(authTab)
+  const [view, setView] = useState(resetToken ? 'reset' : 'auth') // auth | forgot | reset
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
@@ -21,6 +83,9 @@ export default function AuthModal() {
   const [accept, setAccept] = useState(false)
 
   const isRegister = tab === 'register'
+  if (view !== 'auth') {
+    return <PasswordHelp mode={view} token={resetToken} onClose={() => { clearResetToken(); closeAuth() }} onBack={() => { clearResetToken(); setView('auth'); setTab('login') }} />
+  }
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const switchTab = (next) => {
     setTab(next)
@@ -113,6 +178,8 @@ export default function AuthModal() {
             maxLength={128}
           />
         </Field>
+
+        {!isRegister && <div className="-mt-1 text-right"><button type="button" onClick={() => setView('forgot')} className="text-[12.5px] font-semibold text-vx-accent-text hover:text-white">Şifremi unuttum</button></div>}
 
         {authNotice && !serverError && (
           <p role="alert" className="text-[13px] text-amber-300">

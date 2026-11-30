@@ -43,8 +43,8 @@ export default function TicketsTab() {
       setTickets((l) => l.map((x) => (x.ticketNo === t.ticketNo ? { ...x, unread: false } : x)))
     }
   }
-  async function reply(ticketNo, text) {
-    const d = await api.replyTicket({ ticketNo, text })
+  async function reply(ticketNo, text, images = []) {
+    const d = await api.replyTicket({ ticketNo, text, images })
     setTickets((l) => l.map((x) => (x.ticketNo === ticketNo ? d.ticket : x)))
   }
 
@@ -115,7 +115,7 @@ export default function TicketsTab() {
         {current ? (
           <>
             <button onClick={() => setSel('')} className="lg:hidden mb-4 inline-flex items-center gap-2 text-[14px] font-semibold text-vx-accent-text"><ArrowLeft className="w-4 h-4" /> Taleplerim</button>
-            <TicketThread key={current.ticketNo} ticket={current} onReply={(text) => reply(current.ticketNo, text)} />
+            <TicketThread key={current.ticketNo} ticket={current} onReply={(text, images) => reply(current.ticketNo, text, images)} canAttach />
           </>
         ) : (
           <p className="py-16 text-center text-[14px] text-vx-muted">Konuşmayı görmek için soldan bir talep seçin.</p>

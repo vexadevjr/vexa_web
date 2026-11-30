@@ -31,6 +31,30 @@ async function call(method, path, body) {
   return data
 }
 
+// CSV dışa aktarma: oturum çerezi ile indirir (dosya adı sunucudan gelir)
+async function download(kind) {
+  let res
+  try {
+    res = await fetch(`${BASE}/export/${kind}`, { credentials: 'same-origin', headers: { 'X-VX-Admin': '1' } })
+  } catch (e) {
+    throw new AdminError('Sunucuya ulaşılamadı.', 0)
+  }
+  if (!res.ok) {
+    let m = 'İndirilemedi.'
+    try { m = (await res.json()).message || m } catch (e) { /* boş gövde */ }
+    throw new AdminError(m, res.status)
+  }
+  const blob = await res.blob()
+  const cd = res.headers.get('Content-Disposition') || ''
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = (cd.match(/filename="([^"]+)"/) || [])[1] || `${kind}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
 const qs = (o = {}) => {
   const p = new URLSearchParams()
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== '' && v !== null) p.set(k, v)
@@ -58,7 +82,7 @@ export const admin = {
   resetContent: (key) => call('DELETE', `/content/${key}`),
   tickets: (params) => call('GET', `/tickets${qs(params)}`),
   ticket: (no) => call('GET', `/tickets/${encodeURIComponent(no)}`),
-  replyTicket: (no, text) => call('POST', `/tickets/${encodeURIComponent(no)}/reply`, { text }),
+  replyTicket: (no, text, images = []) => call('POST', `/tickets/${encodeURIComponent(no)}/reply`, { text, images }),
   setTicketStatus: (no, status) => call('PATCH', `/tickets/${encodeURIComponent(no)}`, { status }),
   deleteTicket: (no) => call('DELETE', `/tickets/${encodeURIComponent(no)}`),
   orders: (params) => call('GET', `/orders${qs(params)}`),
@@ -66,6 +90,15 @@ export const admin = {
   purgeSecrets: (no) => call('DELETE', `/orders/${encodeURIComponent(no)}/secret`),
   deleteOrder: (no) => call('DELETE', `/orders/${encodeURIComponent(no)}`),
   deleteOrders: (orderNos) => call('POST', '/orders-delete', { orderNos }),
+  setPayment: (no, status) => call('PATCH', `/orders/${encodeURIComponent(no)}/payment`, { status }),
+  setOrderMeta: (no, body) => call('PATCH', `/orders/${encodeURIComponent(no)}/meta`, body),
+  coupons: () => call('GET', '/coupons'),
+  createCoupon: (c) => call('POST', '/coupons', c),
+  updateCoupon: (id, c) => call('PUT', `/coupons/${id}`, c),
+  deleteCoupon: (id) => call('DELETE', `/coupons/${id}`),
+  maintenance: () => call('GET', '/maintenance'),
+  cleanup: () => call('POST', '/maintenance/cleanup', {}),
+  download,
   setOrderStatus: (no, status) => call('PATCH', `/orders/${encodeURIComponent(no)}`, { status }),
   reviews: (status) => call('GET', `/reviews${qs({ status })}`),
   setReviewStatus: (id, status) => call('PATCH', `/reviews/${id}`, { status }),

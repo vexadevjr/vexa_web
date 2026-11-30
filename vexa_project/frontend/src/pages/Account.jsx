@@ -50,6 +50,33 @@ function SectionHead({ title, action }) {
   return <div className="flex items-center justify-between gap-3 border-b border-vx-line px-5 py-4"><h3 className="text-[15px] font-bold text-white">{title}</h3>{action}</div>
 }
 
+function VerifyBanner() {
+  const { user } = useApp()
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const flag = new URLSearchParams(window.location.search).get('dogrulandi')
+  if (flag === '1' || (user && user.emailVerified)) return flag === '1' ? <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200">E-posta adresiniz doğrulandı. Teşekkürler!</div> : null
+  if (!user || !user.mailEnabled) return null
+  async function resend() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      const d = await api.resendVerify()
+      setMsg({ ok: true, text: d.message })
+    } catch (e) {
+      setMsg({ ok: false, text: e.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+      <p className="text-[13px] text-amber-100">{flag === '0' ? 'Doğrulama bağlantısı geçersiz veya süresi dolmuş. ' : ''}E-posta adresiniz henüz doğrulanmadı. Sipariş ve destek bilgilendirmelerini almak için doğrulayın.{msg && <span className={`ml-2 font-semibold ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</span>}</p>
+      <Button size="sm" variant="secondary" onClick={resend} disabled={busy}>{busy ? 'Gönderiliyor…' : 'Doğrulama e-postası gönder'}</Button>
+    </div>
+  )
+}
+
 function ProfileTab() {
   const { user, cart, openCart, live } = useApp()
   const [orders, setOrders] = useState(null)
@@ -82,6 +109,7 @@ function ProfileTab() {
   const info = [
     ['Ad soyad', user.name],
     ['E-posta', user.email],
+    ['E-posta durumu', user.emailVerified ? 'Doğrulandı' : 'Doğrulanmadı'],
     ['Giriş yöntemi', login.join(' · ') || '—'],
     ['Şifre', user.hasPassword ? 'Tanımlı' : 'Tanımlı değil'],
     ['Hesap durumu', 'Aktif'],
@@ -90,6 +118,7 @@ function ProfileTab() {
 
   return (
     <div className="space-y-5">
+      <VerifyBanner />
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {stats.map(({ icon: Icon, label, value, to }) => (
           <Link key={label} to={to} className={`${card} flex flex-col p-4 transition-colors hover:border-vx-accent-text/40`}>
