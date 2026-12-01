@@ -106,7 +106,14 @@ app.use('/api/admin/media', express.json({ limit: '3mb' })) // photo uploads (ba
 app.use('/api/orders/logo', express.json({ limit: '3mb' })) // customer bot-logo upload (base64)
 app.use('/api/contact/upload', express.json({ limit: '3mb' })) // support ticket screenshot upload (base64)
 app.use('/api/admin', express.json({ limit: '300kb' }))
-app.use(express.json({ limit: '20kb' }))
+app.use(express.json({
+  limit: '20kb',
+  // Shopier webhook signatures are calculated over the original request bytes.
+  // Keep a copy without changing the existing parsed req.body behavior.
+  verify(req, res, buf) {
+    req.rawBody = Buffer.from(buf)
+  },
+}))
 app.use(mongoSanitize()) // strips $ and . operators from body/query/params (NoSQL injection)
 app.use('/api', limiters.api)
 
@@ -121,6 +128,7 @@ app.get('/api/status', (req, res) => {
 app.use('/api/products', require('./routes/products'))
 app.use('/api/events', require('./routes/events'))
 app.use('/api/orders', require('./routes/orders'))
+app.use('/api/payment/shopier', require('./routes/shopier'))
 app.use('/api/contact', require('./routes/contact'))
 app.use('/api/auth', require('./routes/auth'))
 app.use('/api/reviews', require('./routes/reviews'))
