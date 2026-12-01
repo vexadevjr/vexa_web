@@ -18,7 +18,7 @@ export default function CategoryShowcase() {
       <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">İhtiyacınıza uygun hizmeti seçin</h2>
       <p className="mt-1.5 max-w-xl text-[14px] leading-relaxed text-vx-muted">Her kategoride hazır paketler, net fiyat ve belirli teslim süresi. Özel bir istek için yazılı teklif de alabilirsiniz.</p>
 
-      <div className="mt-6 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="vx-category-grid mt-6 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
         {categories.map((c) => {
           const Icon = iconFor(c.icon)
           const list = products.filter((p) => p.category === c.id)
@@ -26,16 +26,16 @@ export default function CategoryShowcase() {
           const min = priced.length ? priced.reduce((a, b) => (b.price < a.price ? b : a)) : null
           const monthly = min && termsOf(min).length > 0
           return (
-            <article key={c.id} className="flex h-full flex-col rounded-2xl border border-vx-line bg-vx-card p-6">
+            <article key={c.id} className="vx-category-card flex h-full flex-col rounded-2xl border border-vx-line bg-vx-card p-6">
               <div className="flex items-start justify-between gap-4">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-vx-accent/40 bg-gradient-to-br from-vx-accent/35 to-vx-accent/5 text-vx-accent-soft shadow-[0_8px_20px_-12px_rgba(124,82,240,0.8)]"><Icon className="h-6 w-6" /></span>
                 <span className="rounded-md border border-vx-line bg-vx-surface px-2.5 py-1 text-[11.5px] font-semibold text-vx-muted">{list.length} paket</span>
               </div>
               <h3 className="mt-5 text-[19px] font-bold leading-snug text-white">{c.name}</h3>
-              {c.description && <p className="mt-2 line-clamp-3 text-[13.5px] leading-relaxed text-vx-muted">{c.description}</p>}
+              {c.description && <p className="vx-category-description mt-2 line-clamp-3 text-[13.5px] leading-relaxed text-vx-muted">{c.description}</p>}
 
               {list.length > 0 && (
-                <ul className="mt-4 space-y-2 border-t border-vx-line pt-4">
+                <ul className="vx-category-products mt-4 space-y-2 border-t border-vx-line pt-4">
                   {list.slice(0, 3).map((p) => (
                     <li key={p.slug}>
                       <Link to={productPath(p)} className="group flex items-center gap-2.5 text-[13.5px] text-zinc-200 transition-colors hover:text-white">
@@ -46,6 +46,7 @@ export default function CategoryShowcase() {
                   ))}
                 </ul>
               )}
+              {list.length === 0 && <div className="vx-category-products mt-4 border-t border-vx-line pt-4 text-[13px] text-vx-muted">Size özel çözümler için teklif alın.</div>}
 
               <div className="mt-auto flex items-end justify-between gap-4 pt-6">
                 <div>

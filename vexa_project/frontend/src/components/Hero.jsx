@@ -61,12 +61,12 @@ function PackagePanel({ items, routes }) {
     )
   }
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/25 shadow-[0_30px_70px_-40px_rgba(0,0,0,0.95)] backdrop-blur-md">
+    <div className="vx-popular-panel flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/25 shadow-[0_30px_70px_-40px_rgba(0,0,0,0.95)] backdrop-blur-md">
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <h2 className="text-[14px] font-bold text-white">En çok tercih edilen paketler</h2>
         <span className="rounded-md border border-vx-line bg-vx-card px-2 py-1 text-[11px] font-semibold text-vx-muted">{items.length} paket</span>
       </div>
-      <ul className="flex-1 divide-y divide-vx-line">
+      <ul className="divide-y divide-vx-line">
         {items.map((p) => {
           const cover = (p.images || [])[0]
           return (
@@ -105,7 +105,7 @@ export default function Hero() {
       <div aria-hidden="true" className="vx-section-glow" />
       <div aria-hidden="true" className="vx-section-grid" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-      <div className="relative grid grid-cols-1 items-stretch gap-8 px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-14 xl:px-14 xl:py-16">
+      <div className="relative grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-14 xl:px-14 xl:py-16">
         <div className="flex flex-col justify-center">
           <span className="vx-eyebrow !mb-0">Vexstar Development</span>
           <h1 className="mt-5 text-[2.25rem] font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl xl:text-[3.4rem]">Markanız ve topluluğunuz için <span className="text-vx-accent-text">profesyonel dijital çözümler.</span></h1>
