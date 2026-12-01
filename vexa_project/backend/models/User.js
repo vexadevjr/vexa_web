@@ -13,6 +13,9 @@ const userSchema = new mongoose.Schema(
     disabled: { type: Boolean, default: false, index: true }, // blocked by an admin
     disabledAt: { type: Date, default: null },
     emailVerified: { type: Boolean, default: false },
+    emailVerificationCodeHash: { type: String, default: '', select: false },
+    emailVerificationExpiresAt: { type: Date, default: null, select: false },
+    emailVerificationAttempts: { type: Number, default: 0, select: false },
     googleId: { type: String, index: { unique: true, sparse: true } },
     discordId: { type: String, index: { unique: true, sparse: true } },
     role: { type: String, enum: ['user'], default: 'user' },

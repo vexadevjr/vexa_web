@@ -171,26 +171,18 @@ router.post('/create-link', requireDb, requireAuth, async (req, res) => {
 
     // Shopier REST API requires priceData, media and shippingPayer fields.
     // For digital/custom listings, the product is hidden from the public storefront.
-    
-    // Shopier REST API requires priceData, media and shippingPayer fields.
-    // For digital/custom listings, the product is hidden from the public storefront.
     const payload = {
       title,
       description,
       type: 'digital',
-      media: [
-      {
-      type: 'image',
-      url: 'https://vexstar.com.tr/og-image.jpg',
-      placement: 1,
-        },
-      ],
+      media: [],
       priceData: {
         currency: 'TRY',
         price: total.toFixed(2),
       },
       stockQuantity: 1,
       shippingPayer: 'sellerPays',
+      options: [],
       customListing: true,
     }
 

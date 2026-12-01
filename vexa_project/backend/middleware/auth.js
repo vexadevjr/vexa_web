@@ -49,8 +49,15 @@ function requireAuth(req, res, next) {
   try {
     const a = verify(token)
     if (blocked.has(a.sub)) return res.status(401).json({ message: 'Hesabınız askıya alınmıştır. Destek için bizimle iletişime geçin.' })
-    req.auth = a
-    next()
+    const User = require('../models/User')
+    User.findById(a.sub).select('emailVerified disabled').lean()
+      .then((user) => {
+        if (!user || user.disabled) return res.status(401).json({ message: 'Oturum geçersiz veya hesabınız askıya alınmış.' })
+        if (!user.emailVerified) return res.status(403).json({ code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Hesabınızı kullanmak için önce e-posta adresinizi doğrulayın.' })
+        req.auth = a
+        next()
+      })
+      .catch(() => res.status(503).json({ message: 'Hesap doğrulaması şu anda yapılamıyor. Lütfen tekrar deneyin.' }))
   } catch (e) {
     res.status(401).json({ message: 'Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.' })
   }

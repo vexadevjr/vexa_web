@@ -24,6 +24,17 @@ const mailVerify = (token, purpose) => {
   return p
 }
 const fingerprint = (hash) => crypto.createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 12)
+const codeHash = (code) => crypto.createHash('sha256').update(String(code)).digest('hex')
+
+async function issueVerificationCode(user) {
+  const code = String(crypto.randomInt(100000, 1000000))
+  user.emailVerified = false
+  user.emailVerificationCodeHash = codeHash(code)
+  user.emailVerificationExpiresAt = new Date(Date.now() + 10 * 60 * 1000)
+  user.emailVerificationAttempts = 0
+  await user.save()
+  return await mailer.verifyCode(user, code)
+}
 
 const registerRules = {
   name: { required: true, min: 2, max: 80 },
@@ -62,8 +73,8 @@ router.post('/register', requireDb, authLimiter, async (req, res, next) => {
     }
     const passwordHash = await bcrypt.hash(value.password, config.bcryptRounds)
     const user = await User.create({ name: value.name, email: value.email, passwordHash, emailVerified: false, termsAcceptedAt: new Date(), termsVersion: '2026-11-14' })
-    if (mailer.enabled) mailer.verify(user, mailToken({ sub: String(user._id), purpose: 'verify' }, '7d'))
-    res.status(201).json({ token: sign(user), user: publicUser(user) })
+    const mailSent = await issueVerificationCode(user)
+    res.status(201).json({ ok: true, requiresEmailVerification: true, mailSent, email: user.email, message: 'Hesabınız oluşturuldu. Etkinleştirmek için e-posta adresinize gönderdiğimiz 6 haneli kodu girin.' })
   } catch (err) {
     if (err && err.code === 11000) return res.status(409).json({ message: 'Bu e-posta adresi ile zaten bir hesap var.' })
     next(err)
@@ -82,34 +93,51 @@ router.post('/login', requireDb, authLimiter, async (req, res, next) => {
     if (!user || !user.passwordHash || !match) {
       return res.status(401).json({ message: 'E-posta veya şifre hatalı. Google/Discord ile kayıt olduysanız o seçeneği kullanın.' })
     }
+    if (!user.emailVerified) {
+      const mailSent = mailer.enabled ? await issueVerificationCode(user) : false
+      return res.status(403).json({ code: 'EMAIL_VERIFICATION_REQUIRED', mailSent, email: user.email, message: 'Hesabınız henüz etkinleştirilmedi. E-posta adresinize gönderdiğimiz 6 haneli kodu girin.' })
+    }
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
   }
 })
 
-// ───────── e-posta doğrulama ve şifre sıfırlama ─────────
-router.post('/verify/resend', requireDb, authLimiter, requireAuth, async (req, res, next) => {
+// ───────── 6 haneli e-posta doğrulama ─────────
+router.post('/verify/resend', requireDb, authLimiter, async (req, res, next) => {
   try {
-    if (!mailer.enabled) return res.status(503).json({ message: 'E-posta gönderimi şu anda kapalı.' })
-    const user = await User.findById(req.auth.sub)
-    if (!user) return res.status(401).json({ message: 'Oturum geçersiz.' })
-    if (user.emailVerified) return res.json({ ok: true, message: 'E-posta adresiniz zaten doğrulanmış.' })
-    mailer.verify(user, mailToken({ sub: String(user._id), purpose: 'verify' }, '7d'))
-    res.json({ ok: true, message: 'Doğrulama bağlantısı e-posta adresinize gönderildi.' })
-  } catch (err) {
-    next(err)
-  }
+    if (!mailer.enabled) return res.status(503).json({ message: 'E-posta gönderimi şu anda yapılandırılmamış. Lütfen destek ile iletişime geçin.' })
+    const email = str(req.body && req.body.email, 254).toLowerCase()
+    if (!email) return res.status(400).json({ message: 'E-posta adresinizi girin.' })
+    const user = await User.findOne({ email }).select('+emailVerificationCodeHash +emailVerificationExpiresAt +emailVerificationAttempts')
+    if (user && !user.emailVerified && !user.disabled) await issueVerificationCode(user)
+    return res.json({ ok: true, message: 'Hesap uygunsa yeni doğrulama kodu e-posta adresinize gönderildi.' })
+  } catch (err) { next(err) }
 })
 
-router.get('/verify', requireDb, authLimiter, async (req, res) => {
+router.post('/verify/code', requireDb, authLimiter, async (req, res, next) => {
   try {
-    const p = mailVerify(req.query.token, 'verify')
-    await User.updateOne({ _id: p.sub }, { $set: { emailVerified: true } })
-    res.redirect('/hesap/profilim?dogrulandi=1')
-  } catch (e) {
-    res.redirect('/hesap/profilim?dogrulandi=0')
-  }
+    const email = str(req.body && req.body.email, 254).toLowerCase()
+    const code = str(req.body && req.body.code, 6)
+    if (!email || !/^\\d{6}$/.test(code)) return res.status(400).json({ message: 'E-posta adresi ve 6 haneli doğrulama kodu gereklidir.' })
+    const user = await User.findOne({ email }).select('+passwordHash +emailVerificationCodeHash +emailVerificationExpiresAt +emailVerificationAttempts')
+    if (!user || user.disabled || user.emailVerified) return res.status(400).json({ message: 'Doğrulama kodu geçersiz veya süresi dolmuş.' })
+    if ((user.emailVerificationAttempts || 0) >= 8) return res.status(429).json({ message: 'Çok fazla hatalı deneme yapıldı. Yeni kod isteyin.' })
+    const expected = user.emailVerificationCodeHash || ''
+    const actual = codeHash(code)
+    const valid = expected.length === actual.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(actual))
+    if (!valid || !user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() < Date.now()) {
+      user.emailVerificationAttempts = (user.emailVerificationAttempts || 0) + 1
+      await user.save()
+      return res.status(400).json({ message: 'Kod hatalı veya süresi dolmuş. Kontrol edip tekrar deneyin.' })
+    }
+    user.emailVerified = true
+    user.emailVerificationCodeHash = ''
+    user.emailVerificationExpiresAt = null
+    user.emailVerificationAttempts = 0
+    await user.save()
+    res.json({ ok: true, token: sign(user), user: publicUser(user), message: 'E-posta adresiniz doğrulandı. Hesabınız etkinleştirildi.' })
+  } catch (err) { next(err) }
 })
 
 // Her zaman aynı yanıt: e-postanın kayıtlı olup olmadığı açığa çıkmaz.
@@ -249,11 +277,12 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
       if (user) {
         // Linking to an existing account. If that account's e-mail was never verified, somebody else may have
         // registered it in advance: drop its password so only the real owner (via Google/Discord) can sign in.
-        const update = { [p.idField]: String(profile.id), emailVerified: true }
-        if (!user.emailVerified && user.passwordHash) await User.updateOne({ _id: user._id }, { $set: update, $unset: { passwordHash: 1 } })
-        else await User.updateOne({ _id: user._id }, { $set: update })
+        const update = { [p.idField]: String(profile.id) }
+        if (name === 'discord') update.emailVerified = true
+        await User.updateOne({ _id: user._id }, { $set: update })
+        user = await User.findById(user._id).select('+passwordHash')
       } else {
-        user = await User.create({ name: displayName, email, emailVerified: true, termsAcceptedAt: new Date(), termsVersion: '2026-11-14', [p.idField]: String(profile.id) })
+        user = await User.create({ name: displayName, email, emailVerified: name === 'discord', termsAcceptedAt: new Date(), termsVersion: '2026-11-14', [p.idField]: String(profile.id) })
       }
     }
 
@@ -261,8 +290,10 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
     const pic = typeof profile.avatar === 'string' && /^https:\/\/[^\s]{1,480}$/.test(profile.avatar) ? profile.avatar : ''
     if (pic) await User.updateOne({ _id: user._id }, { $set: { avatar: pic } })
 
+    const verificationMailSent = name === 'google' && !user.emailVerified ? await issueVerificationCode(user) : true
+
     const one = crypto.randomBytes(32).toString('hex')
-    codes.set(one, { userId: String(user._id), exp: Date.now() + 60000 })
+    codes.set(one, { userId: String(user._id), exp: Date.now() + 60000, mailSent: verificationMailSent })
     for (const [k, v] of codes) if (v.exp < Date.now()) codes.delete(k)
     res.redirect(`/?oauth=${one}`)
   } catch (err) {
@@ -281,6 +312,7 @@ router.post('/exchange', requireDb, authLimiter, async (req, res, next) => {
     const user = await User.findById(entry.userId).select('+passwordHash')
     if (user && user.disabled) return res.status(400).json({ message: 'Hesabınız askıya alınmıştır.' })
     if (!user) return res.status(400).json({ message: 'Hesap bulunamadı.' })
+    if (!user.emailVerified) return res.json({ ok: true, requiresEmailVerification: true, mailSent: entry.mailSent !== false, email: user.email, message: 'Google hesabınızla devam ettiniz. Vexstar hesabınızı etkinleştirmek için e-posta adresinize gönderdiğimiz 6 haneli kodu girin.' })
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
