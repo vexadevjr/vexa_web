@@ -29,7 +29,7 @@ export default function Sidebar({ open, onClose }) {
   const socials = socialDefs.filter((s) => links[s.key]).map((s) => ({ ...s, href: links[s.key] }))
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 w-[215px] flex flex-col bg-vx-surface border-r border-vx-line transition-transform duration-300 ${
+      className={`fixed inset-y-0 left-0 z-40 site-sidebar w-[244px] flex flex-col bg-vx-surface border-r border-vx-line transition-transform duration-300 ${
         open ? 'translate-x-0' : '-translate-x-full'
       } lg:translate-x-0`}
     >
@@ -37,7 +37,7 @@ export default function Sidebar({ open, onClose }) {
         <X className="w-5 h-5" />
       </button>
 
-      <Link to={routes.home} onClick={onClose} className="flex flex-col items-center pt-9 pb-8" aria-label="Vexstar Development ana sayfa">
+      <Link to={routes.home} onClick={onClose} className="flex flex-col items-center pt-10 pb-9" aria-label="Vexstar Development ana sayfa">
         <img src={vLogo} alt="Vexstar" className="w-[96px] h-auto" />
         <div className="mt-2 text-[22px] font-semibold tracking-[0.28em] leading-none pl-[0.28em] text-white">VEXSTAR</div>
         <div className="mt-1.5 text-[10px] tracking-[0.32em] text-vx-muted pl-[0.32em]">DEVELOPMENT</div>

@@ -76,7 +76,6 @@ export const api = {
   verifyEmail: (email, code) => request('/auth/verify/code', { method: 'POST', body: { email, code } }),
   resendVerify: (email) => request('/auth/verify/resend', { method: 'POST', body: { email } }),
   createOrder: (payload) => request('/orders', { method: 'POST', body: payload }),
-  createShopierLink: (orderNos) => request('/payment/shopier/create-link', { method: 'POST', body: { orderNos } }),
   myOrders: () => request('/orders/mine'),
   cancelOrder: (orderNo, reason) => request(`/orders/${encodeURIComponent(orderNo)}/cancel`, { method: 'POST', body: { reason } }),
   contact: (payload) => request('/contact', { method: 'POST', body: payload }),

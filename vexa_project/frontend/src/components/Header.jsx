@@ -328,9 +328,9 @@ export default function Header({ onMenu }) {
   return (
     <header
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
-      className="fixed top-0 inset-x-0 lg:left-[215px] z-30 border-b border-vx-line bg-vx-bg/85 backdrop-blur-xl"
+      className="fixed top-0 inset-x-0 site-header lg:left-[244px] z-30 border-b border-vx-line bg-vx-bg/85 backdrop-blur-xl"
     >
-      <div className="flex items-center gap-2 sm:gap-3 h-[68px] px-4 sm:px-8 lg:px-12">
+      <div className="flex items-center gap-2 sm:gap-3 h-[76px] px-4 sm:px-8 xl:px-12">
         <button onClick={onMenu} className="lg:hidden w-11 h-11 shrink-0 grid place-items-center rounded-xl bg-vx-card border border-vx-line text-white" aria-label="Menü">
           <Menu className="w-5 h-5" />
         </button>

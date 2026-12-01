@@ -69,8 +69,6 @@ export default function OrderModal({ onClose }) {
   const [legalError, setLegalError] = useState('')
   const [results, setResults] = useState({}) // key -> { orderNo, productName } | { error }
   const [busy, setBusy] = useState(false)
-  const [paymentError, setPaymentError] = useState('')
-  const [paymentBusy, setPaymentBusy] = useState(false)
   const [couponInput, setCouponInput] = useState('')
   const [coupon, setCoupon] = useState(null) // { code, percent, minTotal }
   const [couponMsg, setCouponMsg] = useState(null)
@@ -166,12 +164,10 @@ export default function OrderModal({ onClose }) {
     setLegalError('')
     setBusy(true)
     const nextErrors = {}
-    const orderNos = placed.map((r) => r.result.orderNo)
     let failedFields = false
     for (const r of pending) {
       try {
         const data = await api.createOrder({ productSlug: r.p.slug, note, fields: extra[r.key] || {}, termMonths: r.terms.length ? r.mm : 1, legalAccepted: true, couponCode: coupon ? coupon.code : undefined })
-        orderNos.push(data.order.orderNo)
         setResults((x) => ({ ...x, [r.key]: { orderNo: data.order.orderNo, productName: data.order.productName } }))
         completeCartKey(r.key)
       } catch (err) {
@@ -180,39 +176,9 @@ export default function OrderModal({ onClose }) {
       }
     }
 
-    // All local orders are created first. Shopier receives only their server-calculated DB total.
-    const uniqueOrderNos = [...new Set(orderNos)]
-    const expectedOrderCount = rows.filter((r) => r.ok).length
-    if (!failedFields && uniqueOrderNos.length === expectedOrderCount && uniqueOrderNos.length > 0) {
-      try {
-        setPaymentError('')
-        const payment = await api.createShopierLink(uniqueOrderNos)
-        if (!payment || !payment.paymentUrl) throw new Error('Shopier ödeme bağlantısı yanıt içinde bulunamadı.')
-        window.location.href = payment.paymentUrl
-        return
-      } catch (err) {
-        setPaymentError(err.message || 'Shopier ödeme bağlantısı şu anda oluşturulamadı. Siparişleriniz bekliyor durumunda kaydedildi.')
-      }
-    }
-
     setLineErrors(nextErrors)
     setBusy(false)
     if (failedFields) setStep(2)
-  }
-
-  async function retryShopierPayment() {
-    if (paymentBusy) return
-    setPaymentBusy(true)
-    setPaymentError('')
-    try {
-      const payment = await api.createShopierLink(placed.map((r) => r.result.orderNo))
-      if (!payment || !payment.paymentUrl) throw new Error('Shopier ödeme bağlantısı yanıt içinde bulunamadı.')
-      window.location.href = payment.paymentUrl
-    } catch (err) {
-      setPaymentError(err.message || 'Shopier ödeme bağlantısı şu anda oluşturulamadı. Siparişleriniz bekliyor durumunda kaydedildi.')
-    } finally {
-      setPaymentBusy(false)
-    }
   }
 
   // ───── sipariş tamamlandı ─────
@@ -223,7 +189,7 @@ export default function OrderModal({ onClose }) {
           <div className="text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-300"><Check className="h-8 w-8" /></span>
             <h2 className="mt-4 text-xl font-bold text-white">{placed.length > 1 ? `${placed.length} siparişiniz alındı` : 'Siparişiniz alındı'}</h2>
-            <p className="mt-1.5 text-[13.5px] text-vx-muted">Siparişleriniz oluşturuldu. Shopier güvenli ödeme sayfasına yönlendirileceksiniz.</p>
+            <p className="mt-1.5 text-[13.5px] text-vx-muted">En geç 24 saat içinde {user.email} adresinden size dönüş yapacağız. Ödeme bu aşamada alınmadı; onaydan sonra ödeme bilgileri iletilir.</p>
           </div>
           <ul className="mt-6 divide-y divide-vx-line rounded-xl border border-vx-line bg-vx-surface">
             {placed.map((r) => (
@@ -234,20 +200,10 @@ export default function OrderModal({ onClose }) {
             ))}
           </ul>
           <ol className="mt-5 space-y-2.5 rounded-xl border border-vx-line bg-vx-surface/60 p-4 text-[13px]">
-            {[['Güvenli ödeme', 'Ödeme işlemini tamamlamak için Shopier güvenli ödeme sayfasına yönlendirileceksiniz.'], ['Sipariş takibi', 'Ödeme sonrası sipariş durumunuzu “Siparişlerim” sayfasından takip edebilirsiniz.'], ['Hazırlık ve teslim', 'Ödeme doğrulandıktan sonra çalışma başlar; tamamlanınca teslim edilir ve destek devam eder.']].map(([t, d], i) => (
+            {[['Onay', 'Siparişinizi inceleyip onaylıyoruz; durumu “Siparişlerim” sayfasında anlık görürsünüz.'], ['Ödeme bilgisi', 'Onaydan sonra ödeme bilgileri size iletilir. Ödeme yapılmadan iş başlamaz.'], ['Hazırlık ve teslim', 'Çalışma başlar, tamamlanınca teslim edilir ve destek devam eder.']].map(([t, d], i) => (
               <li key={t} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-vx-accent/20 text-[11px] font-bold text-vx-accent-soft">{i + 1}</span><span><b className="text-white">{t}:</b> <span className="text-vx-muted">{d}</span></span></li>
             ))}
           </ol>
-          {paymentError && (
-            <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-[13px] text-amber-200" role="alert">
-              {paymentError}
-              <div className="mt-3">
-                <Button size="sm" onClick={retryShopierPayment} disabled={paymentBusy}>
-                  {paymentBusy ? 'Bağlantı hazırlanıyor…' : 'Shopier ödemesini tekrar dene'}
-                </Button>
-              </div>
-            </div>
-          )}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button size="sm" onClick={() => { onClose(); navigate(routes.orders) }}><Package className="h-4 w-4" /> Siparişlerime git</Button>
             {links && links.payment && <Button size="sm" href={links.payment} external>Ödeme bilgileri</Button>}
@@ -390,7 +346,7 @@ export default function OrderModal({ onClose }) {
               <div className="mt-1 flex items-baseline justify-between border-t border-vx-line pt-3"><span className="text-[14px] font-semibold text-white">Ödenecek tutar</span><span className="text-[24px] font-black tabular-nums text-white">{formatPrice(sumTotal)}</span></div>
             </div>
             {saving > 0 && <div className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-center text-[12px] font-semibold text-emerald-300">{formatPrice(saving)} tasarruf ediyorsunuz</div>}
-            <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-snug text-vx-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /> Siparişleri tamamladığınızda Shopier güvenli ödeme sayfasına yönlendirileceksiniz.</p>
+            <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-snug text-vx-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /> Bu adımda ödeme alınmaz. İş başlamadan önce ücretsiz iptal edebilirsiniz.</p>
           </aside>
         </div>
       </div>

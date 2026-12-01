@@ -101,12 +101,12 @@ export default function Hero() {
   const shown = picks.length ? picks : products.slice(0, 3)
 
   return (
-    <section id="home" className="relative overflow-hidden rounded-3xl border border-vx-line bg-vx-card">
+    <section id="home" className="vx-hero relative overflow-hidden rounded-3xl border border-vx-line bg-vx-card">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-vx-accent-text/60 to-transparent" />
-      <div className="grid grid-cols-1 items-stretch gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[1.15fr_1fr] lg:gap-12 xl:px-14 xl:py-14">
+      <div className="vx-hero-layout relative z-10 grid grid-cols-1 items-stretch gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[1.15fr_1fr] lg:gap-12 xl:px-14 xl:py-14">
         <div className="flex flex-col justify-center">
           <span className="inline-flex w-fit items-center gap-2 rounded-full border border-vx-line bg-vx-surface px-3.5 py-1.5 text-[12px] font-semibold text-zinc-200"><span className="h-1.5 w-1.5 rounded-full bg-vx-accent-text shadow-[0_0_12px_rgba(196,181,253,.8)]" /> VEXSTAR DEVELOPMENT</span>
-          <h1 className="mt-5 text-[2.25rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl xl:text-[3.25rem]">Markanız ve topluluğunuz için profesyonel dijital çözümler.</h1>
+          <h1 className="vx-hero-title mt-5 text-[2.25rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl xl:text-[3.25rem]">Markanız ve topluluğunuz için profesyonel dijital çözümler.</h1>
           <p className="mt-5 max-w-[540px] text-[16px] leading-relaxed text-zinc-300">Hazır paketlerle hemen sipariş verin ya da ihtiyacınıza özel yazılı teklif alın. Kapsam, fiyat ve teslim süresi baştan nettir.</p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
