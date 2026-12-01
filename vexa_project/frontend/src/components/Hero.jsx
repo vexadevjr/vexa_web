@@ -52,7 +52,7 @@ function TrustStats() {
 function PackagePanel({ items, routes }) {
   if (!items.length) {
     return (
-      <div className="flex h-full flex-col justify-center rounded-2xl border border-vx-line bg-vx-surface/70 p-6">
+      <div className="vx-hero-package flex flex-col justify-center rounded-2xl border border-vx-line bg-vx-surface/70 p-6">
         <ShieldCheck className="h-8 w-8 text-vx-accent-text" strokeWidth={1.6} />
         <h2 className="mt-4 text-[17px] font-bold text-white">İhtiyacınıza özel çözüm</h2>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-vx-muted">Kapsamı birlikte belirleyelim, size yazılı fiyat ve teslim süresi iletelim.</p>
@@ -61,7 +61,7 @@ function PackagePanel({ items, routes }) {
     )
   }
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-vx-line bg-vx-surface/70">
+    <div className="vx-hero-package flex flex-col overflow-hidden rounded-2xl border border-vx-line bg-vx-surface/70">
       <div className="flex items-center justify-between border-b border-vx-line px-5 py-4">
         <h2 className="text-[14px] font-bold text-white">En çok tercih edilen paketler</h2>
         <span className="rounded-md border border-vx-line bg-vx-card px-2 py-1 text-[11px] font-semibold text-vx-muted">{items.length} paket</span>
@@ -101,20 +101,20 @@ export default function Hero() {
   const shown = picks.length ? picks : products.slice(0, 3)
 
   return (
-    <section id="home" className="vx-hero relative overflow-hidden rounded-3xl border border-vx-line bg-vx-card" aria-labelledby="vx-home-title">
+    <section id="home" className="vx-hero relative overflow-hidden rounded-3xl border border-vx-line bg-vx-card">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-vx-accent-text/60 to-transparent" />
-      <div className="vx-hero-layout relative z-10 grid grid-cols-1 items-stretch gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[1.15fr_1fr] lg:gap-12 xl:px-14 xl:py-14">
+      <div className="vx-hero-layout grid grid-cols-1 items-center gap-8 px-6 py-9 sm:px-10 sm:py-10 lg:grid-cols-[1.08fr_.92fr] lg:gap-10 xl:px-12 xl:py-10">
         <div className="vx-hero-copy flex flex-col justify-center">
-          <span className="vx-hero-kicker inline-flex w-fit items-center gap-2 rounded-full border border-vx-line bg-vx-surface px-3.5 py-1.5 text-[12px] font-semibold text-zinc-200"><span className="h-1.5 w-1.5 rounded-full bg-vx-accent-text shadow-[0_0_12px_rgba(196,181,253,.8)]" /> VEXSTAR DEVELOPMENT</span>
-          <h1 id="vx-home-title" className="vx-hero-title mt-5 text-[2.25rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl xl:text-[3.25rem]">Markanız ve topluluğunuz için profesyonel dijital çözümler.</h1>
-          <p className="vx-hero-description mt-5 max-w-[540px] text-[16px] leading-relaxed text-zinc-300">Hazır dijital çözümler, güçlü altyapılar ve topluluğunuza özel geliştirmeler. İhtiyacınızı seçin; kapsamı, fiyatı ve teslim sürecini tek bir yerde yönetin.</p>
+          <span className="vx-hero-kicker inline-flex w-fit items-center gap-2 rounded-full border border-vx-line bg-vx-surface px-3.5 py-1.5 text-[12px] font-semibold text-zinc-200"><span className="h-1.5 w-1.5 rounded-full bg-violet-400" /> VEXSTAR DEVELOPMENT</span>
+          <h1 className="vx-hero-title mt-5 text-[2.25rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl xl:text-[3.1rem]">Markanız ve topluluğunuz için profesyonel dijital çözümler.</h1>
+          <p className="vx-hero-description mt-4 max-w-[540px] text-[15px] leading-relaxed text-zinc-300">Hazır paketlerle hemen sipariş verin ya da ihtiyacınıza özel yazılı teklif alın. Kapsam, fiyat ve teslim süresi baştan nettir.</p>
 
-          <div className="vx-hero-actions mt-7 flex flex-wrap items-center gap-3">
+          <div className="vx-hero-actions mt-6 flex flex-wrap items-center gap-3">
             {c1 && <Button size="lg" className="w-full sm:w-auto" to={c1.path}><I1 className="h-5 w-5" /> {c1.name}</Button>}
             {c2 && <Button size="lg" variant="secondary" className="w-full sm:w-auto" to={c2.path}><I2 className="h-5 w-5" /> {c2.name}</Button>}
           </div>
 
-          <ul className="vx-hero-assurances mt-8 grid max-w-[600px] grid-cols-1 gap-4 sm:grid-cols-3">
+          <ul className="vx-hero-assurances mt-7 grid max-w-[600px] grid-cols-1 gap-3 sm:grid-cols-3">
             {ASSURANCES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex items-start gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-vx-accent-text" /><span><span className="block text-[13.5px] font-semibold text-white">{title}</span><span className="block text-[12.5px] text-vx-muted">{text}</span></span></li>
             ))}

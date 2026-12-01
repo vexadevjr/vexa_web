@@ -10,7 +10,7 @@ import Reveal from '../components/Reveal.jsx'
 
 export default function Home() {
   return (
-    <div className="space-y-14 sm:space-y-20">
+    <div className="vx-home space-y-10 sm:space-y-14">
       <Hero />
       <Reveal><CategoryShowcase /></Reveal>
       <Reveal><PortfolioSlider /></Reveal>
