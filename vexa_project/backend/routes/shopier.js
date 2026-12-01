@@ -175,7 +175,15 @@ router.post('/create-link', requireDb, requireAuth, async (req, res) => {
       title,
       description,
       type: 'digital',
-      media: [],
+      
+media: [
+  {
+    type: 'image',
+    url: 'https://vexstar.com.tr/og-image.jpg',
+    placement: 1,
+  },
+],
+
       priceData: {
         currency: 'TRY',
         price: total.toFixed(2),
