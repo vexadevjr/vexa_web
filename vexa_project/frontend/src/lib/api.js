@@ -73,6 +73,7 @@ export const api = {
   resetPassword: (token, password) => request('/auth/reset', { method: 'POST', body: { token, password } }),
   resendVerify: () => request('/auth/verify/resend', { method: 'POST', body: {} }),
   createOrder: (payload) => request('/orders', { method: 'POST', body: payload }),
+  createShopierLink: (orderNos) => request('/payment/shopier/create-link', { method: 'POST', body: { orderNos } }),
   myOrders: () => request('/orders/mine'),
   cancelOrder: (orderNo, reason) => request(`/orders/${encodeURIComponent(orderNo)}/cancel`, { method: 'POST', body: { reason } }),
   contact: (payload) => request('/contact', { method: 'POST', body: payload }),
