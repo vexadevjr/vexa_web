@@ -28,7 +28,6 @@ const orderSchema = new mongoose.Schema(
     status: { type: String, enum: ['yeni', 'onaylandi', 'hazirlaniyor', 'teslim-edildi', 'iptal'], default: 'yeni' },
     // ödeme takibi (manuel): yönetici işaretler, müşteri görür
     paymentStatus: { type: String, enum: ['bekliyor', 'odendi', 'iade'], default: 'bekliyor', index: true },
-    shopierProductId: { type: String, default: '', index: true },
     paidAt: { type: Date, default: null },
     paymentNote: { type: String, default: '', maxlength: 600 }, // müşteriye gösterilen ödeme bilgisi (IBAN, bağlantı ...)
     deliveryInfo: { type: String, default: '', maxlength: 2000 }, // müşteriye gösterilen teslim bilgisi / erişim notu

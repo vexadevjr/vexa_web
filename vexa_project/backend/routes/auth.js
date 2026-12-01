@@ -119,7 +119,7 @@ router.post('/verify/code', requireDb, authLimiter, async (req, res, next) => {
   try {
     const email = str(req.body && req.body.email, 254).toLowerCase()
     const code = str(req.body && req.body.code, 6)
-    if (!email || !/^\\d{6}$/.test(code)) return res.status(400).json({ message: 'E-posta adresi ve 6 haneli doğrulama kodu gereklidir.' })
+    if (!email || !/^[0-9]{6}$/.test(code)) return res.status(400).json({ message: 'E-posta adresi ve 6 haneli doğrulama kodu gereklidir.' })
     const user = await User.findOne({ email }).select('+passwordHash +emailVerificationCodeHash +emailVerificationExpiresAt +emailVerificationAttempts')
     if (!user || user.disabled || user.emailVerified) return res.status(400).json({ message: 'Doğrulama kodu geçersiz veya süresi dolmuş.' })
     if ((user.emailVerificationAttempts || 0) >= 8) return res.status(429).json({ message: 'Çok fazla hatalı deneme yapıldı. Yeni kod isteyin.' })
