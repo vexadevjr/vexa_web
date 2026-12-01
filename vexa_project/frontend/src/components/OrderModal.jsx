@@ -338,14 +338,22 @@ export default function OrderModal({ onClose }) {
                   <div className="grid gap-x-6 gap-y-1 px-4 py-3.5 text-[13px] sm:grid-cols-2 sm:px-5"><div><span className="text-vx-muted">Sipariş sahibi: </span><span className="text-zinc-100">{user.name}</span></div><div className="min-w-0"><span className="text-vx-muted">E-posta: </span><span className="break-all text-zinc-100">{user.email}</span></div>{note.trim() && <div className="sm:col-span-2"><span className="text-vx-muted">Not: </span><span className="text-zinc-100">{note.length > 120 ? `${note.slice(0, 120)}…` : note}</span></div>}</div>
                 </div>
                 <button type="button" onClick={() => setStep(2)} className="text-[12.5px] font-semibold text-vx-accent-text hover:text-vx-accent-soft">Bilgileri düzenle</button>
-                <div className="rounded-xl border border-vx-line bg-vx-surface p-3.5">
-                  <label htmlFor="coupon" className="text-[12.5px] font-semibold text-zinc-200">Promosyon kodu</label>
-                  <div className="mt-2 flex gap-2">
-                    <input id="coupon" className={`${inputCls} uppercase`} value={couponInput} onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); if (coupon) { setCoupon(null); setCouponMsg(null) } }} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), applyCoupon())} placeholder="Kodunuz varsa yazın" maxLength={30} autoComplete="off" />
-                    <Button type="button" variant="secondary" size="md" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim()}>{couponBusy ? '…' : 'Uygula'}</Button>
+                <section className="coupon-panel" aria-label="Promosyon kodu">
+                  <div className="flex items-start gap-3">
+                    <span className="coupon-icon" aria-hidden="true">%</span>
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor="coupon" className="block text-sm font-bold tracking-tight text-white">İndirim kodunuz var mı?</label>
+                      <p className="mt-1 text-xs leading-relaxed text-vx-muted">Promosyon kodunuzu girin. Geçerli indirim, sipariş toplamına otomatik uygulanır.</p>
+                    </div>
+                    {coupon && <span className="coupon-applied">Uygulandı</span>}
                   </div>
-                  {couponMsg && <p role={couponMsg.ok ? 'status' : 'alert'} className={`mt-2 text-[12.5px] ${couponMsg.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{couponMsg.text}</p>}
-                </div>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <input id="coupon" aria-describedby="coupon-help coupon-status" className="coupon-input min-w-0 flex-1" value={couponInput} onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); if (coupon) { setCoupon(null); setCouponMsg(null) } }} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), applyCoupon())} placeholder="Örn. VEXSTAR20" maxLength={30} autoComplete="off" spellCheck="false" />
+                    <Button type="button" variant="secondary" size="md" className="sm:min-w-[116px]" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim()}>{couponBusy ? 'Kontrol ediliyor…' : 'Kodu uygula'}</Button>
+                  </div>
+                  <span id="coupon-help" className="mt-2 block text-[11px] text-vx-muted">Kodlar büyük/küçük harfe duyarlı değildir.</span>
+                  {couponMsg && <p id="coupon-status" role={couponMsg.ok ? 'status' : 'alert'} className={`coupon-feedback ${couponMsg.ok ? 'is-success' : 'is-error'}`}>{couponMsg.text}</p>}
+                </section>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-vx-line bg-vx-surface p-3.5">
                   <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setLegalError('') }} className="mt-1 h-4 w-4 shrink-0 accent-violet-500" />
                   <span className="text-[13px] leading-relaxed text-zinc-200">

@@ -963,3 +963,80 @@ input, select, textarea { border-color: rgb(var(--vx-line)); }
   .vx-admin table th:first-child, .vx-admin table td:first-child { position: sticky; left: 0; z-index: 1; background-color: rgb(var(--vx-card)); box-shadow: 1px 0 0 rgb(var(--vx-line)); }
   .vx-admin main { padding-left: 0.75rem; padding-right: 0.75rem; }
 }
+
+
+/* VEXSTAR 2026 visual refresh — editorial depth, violet light, restrained motion. */
+:root {
+  --vx-glow: 139 92 246;
+  --vx-panel: 20 17 32;
+  --vx-border-strong: 75 61 105;
+}
+body {
+  background-color: rgb(var(--vx-bg));
+  background-image:
+    radial-gradient(ellipse at 12% 4%, rgb(var(--vx-glow) / .16), transparent 34rem),
+    radial-gradient(ellipse at 92% 28%, rgba(99, 70, 170, .13), transparent 38rem),
+    linear-gradient(155deg, rgb(var(--vx-bg)) 0%, rgb(var(--vx-bg-end)) 55%, #0b0912 100%);
+  background-attachment: fixed;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .18;
+  background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: linear-gradient(to bottom, black, transparent 78%);
+}
+::selection { background: rgba(139, 92, 246, .38); color: #fff; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid rgb(var(--vx-accent-text));
+  outline-offset: 3px;
+}
+.bg-vx-card, .bg-vx-surface {
+  backdrop-filter: blur(16px);
+}
+.border-vx-line { border-color: rgba(139, 115, 190, .23); }
+.rounded-2xl.border, .rounded-3xl.border {
+  box-shadow: 0 18px 55px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.025);
+}
+.vx-rise { animation: vx-content-rise .55s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes vx-content-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.coupon-panel {
+  padding: 17px;
+  border: 1px solid rgba(164, 132, 235, .28);
+  border-radius: 17px;
+  background: linear-gradient(135deg, rgba(139,92,246,.10), rgba(27,22,43,.92) 52%, rgba(20,17,32,.96));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 12px 34px rgba(0,0,0,.14);
+}
+.coupon-icon {
+  display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center;
+  border: 1px solid rgba(177,148,255,.28); border-radius: 12px;
+  background: rgba(139,92,246,.15); color: #d4c3ff; font-size: 20px; font-weight: 800;
+}
+.coupon-input {
+  min-height: 46px; padding: 0 14px; border: 1px solid rgba(164,132,235,.28);
+  border-radius: 11px; background: rgba(8,7,15,.58); color: #fff;
+  font-size: 14px; font-weight: 700; letter-spacing: .08em; transition: border-color .2s, box-shadow .2s;
+}
+.coupon-input::placeholder { color: #817994; font-size: 12px; font-weight: 500; letter-spacing: .02em; }
+.coupon-input:focus { border-color: #a78bfa; outline: none; box-shadow: 0 0 0 3px rgba(139,92,246,.14); }
+.coupon-applied {
+  padding: 5px 9px; border: 1px solid rgba(167,139,250,.3); border-radius: 999px;
+  background: rgba(139,92,246,.13); color: #d8c9ff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+}
+.coupon-feedback { margin-top: 11px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.55; }
+.coupon-feedback.is-success { border: 1px solid rgba(167,139,250,.25); background: rgba(139,92,246,.10); color: #d5c5ff; }
+.coupon-feedback.is-error { border: 1px solid rgba(251,113,133,.22); background: rgba(244,63,94,.08); color: #fda4af; }
+.auth-brand-panel { background: radial-gradient(ellipse at 18% 12%, rgba(139,92,246,.26), transparent 48%), linear-gradient(155deg,#171127,#0d0b16 78%); }
+.auth-brand-orbit { border-color: rgba(182,155,255,.18); }
+.auth-brand-status-dot { background: #a78bfa; box-shadow: 0 0 14px rgba(167,139,250,.65); }
+@media (prefers-reduced-motion: reduce) {
+  .vx-rise { animation: none; }
+}

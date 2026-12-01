@@ -20,10 +20,12 @@ export const tokenStore = {
 }
 
 export class ApiError extends Error {
-  constructor(message, status, errors) {
+  constructor(message, status, errors, code, email) {
     super(message)
     this.status = status
     this.errors = errors || {}
+    this.code = code || ''
+    this.email = email || ''
   }
 }
 
@@ -46,7 +48,7 @@ async function request(path, { method = 'GET', body } = {}) {
   } catch (e) {
     /* empty or non-JSON body */
   }
-  if (!res.ok) throw new ApiError((data && data.message) || 'Bir hata oluştu.', res.status, data && data.errors)
+  if (!res.ok) throw new ApiError((data && data.message) || 'Bir hata oluştu.', res.status, data && data.errors, data && data.code, data && data.email)
   return data
 }
 
@@ -71,7 +73,8 @@ export const api = {
   checkCoupon: (code) => request('/orders/coupon', { method: 'POST', body: { code } }),
   forgotPassword: (email) => request('/auth/forgot', { method: 'POST', body: { email } }),
   resetPassword: (token, password) => request('/auth/reset', { method: 'POST', body: { token, password } }),
-  resendVerify: () => request('/auth/verify/resend', { method: 'POST', body: {} }),
+  verifyEmail: (email, code) => request('/auth/verify/code', { method: 'POST', body: { email, code } }),
+  resendVerify: (email) => request('/auth/verify/resend', { method: 'POST', body: { email } }),
   createOrder: (payload) => request('/orders', { method: 'POST', body: payload }),
   createShopierLink: (orderNos) => request('/payment/shopier/create-link', { method: 'POST', body: { orderNos } }),
   myOrders: () => request('/orders/mine'),

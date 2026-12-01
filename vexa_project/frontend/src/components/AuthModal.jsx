@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
 import Button from './Button.jsx'
 import Field, { inputCls } from './Field.jsx'
@@ -73,7 +73,7 @@ function PasswordHelp({ mode, token, onClose, onBack }) {
 }
 
 export default function AuthModal() {
-  const { authTab, authNotice, closeAuth, login, register, resetToken, clearResetToken } = useApp()
+  const { authTab, authNotice, closeAuth, login, register, completeAuth, verificationEmail, setVerificationEmail, resetToken, clearResetToken } = useApp()
   const [tab, setTab] = useState(authTab)
   const [view, setView] = useState(resetToken ? 'reset' : 'auth') // auth | forgot | reset
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -81,11 +81,63 @@ export default function AuthModal() {
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
   const [accept, setAccept] = useState(false)
+  const [verifyEmail, setVerifyEmail] = useState(verificationEmail || '')
+  const [verifyCode, setVerifyCode] = useState('')
+  const [verifyMessage, setVerifyMessage] = useState(null)
+  const [verifyMailReady, setVerifyMailReady] = useState(true)
 
   const isRegister = tab === 'register'
-  if (view !== 'auth') {
+  useEffect(() => { if (verificationEmail) { setVerifyEmail(verificationEmail); setView('verification') } }, [verificationEmail])
+  if (view === 'forgot' || view === 'reset') {
     return <PasswordHelp mode={view} token={resetToken} onClose={() => { clearResetToken(); closeAuth() }} onBack={() => { clearResetToken(); setView('auth'); setTab('login') }} />
   }
+  async function submitVerification(e) {
+    e.preventDefault()
+    setBusy(true)
+    setVerifyMessage(null)
+    try {
+      const data = await api.verifyEmail(verifyEmail.trim(), verifyCode.trim())
+      completeAuth(data)
+    } catch (err) {
+      setVerifyMessage({ ok: false, text: err.message })
+    } finally { setBusy(false) }
+  }
+
+  async function resendVerification() {
+    setBusy(true)
+    setVerifyMessage(null)
+    try {
+      const data = await api.resendVerify(verifyEmail.trim())
+      setVerifyMessage({ ok: true, text: data.message || 'Yeni kod gönderildi.' })
+    } catch (err) {
+      setVerifyMessage({ ok: false, text: err.message })
+    } finally { setBusy(false) }
+  }
+
+  if (view === 'verification') {
+    return (
+      <Modal title="E-posta doğrulaması" onClose={closeAuth} wide>
+        <div className="mx-auto max-w-md py-3 text-center">
+          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-vx-accent/30 bg-vx-accent/10 text-vx-accent-text">
+            <span className="text-3xl">✉</span>
+          </div>
+          <p className="text-sm font-semibold text-white">Hesabınızı etkinleştirmek için son bir adım</p>
+          <p className="mt-2 text-sm leading-6 text-vx-muted">{verifyMailReady ? <>6 haneli doğrulama kodunu <strong className="break-all text-vx-accent-text">{verifyEmail || verificationEmail}</strong> adresine gönderdik. Gelen kutunuzu ve spam klasörünüzü kontrol edin.</> : <>Hesabınız oluşturuldu ancak e-posta gönderimi şu anda yapılandırılmamış. Kod alabilmek için site yöneticisinin e-posta servisini etkinleştirmesi gerekiyor.</>}</p>
+          <form onSubmit={submitVerification} className="mt-6 space-y-4">
+            <input aria-label="6 haneli doğrulama kodu" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verifyCode} onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="mx-auto block h-14 w-full max-w-xs rounded-xl border border-vx-line bg-vx-surface text-center text-2xl font-bold tracking-[0.5em] text-white outline-none focus:border-vx-accent" />
+            {verifyMessage && <p role={verifyMessage.ok ? 'status' : 'alert'} className={`text-sm ${verifyMessage.ok ? 'text-vx-accent-text' : 'text-rose-400'}`}>{verifyMessage.text}</p>}
+            <Button type="submit" disabled={busy || verifyCode.length !== 6} className="w-full">{busy ? 'Kontrol ediliyor…' : 'E-postamı doğrula'}</Button>
+          </form>
+          <div className="mt-4 flex flex-wrap justify-center gap-3 text-sm">
+            <button type="button" onClick={resendVerification} disabled={busy} className="font-semibold text-vx-accent-text hover:text-white">Yeni kod gönder</button>
+            <button type="button" onClick={() => { setView('auth'); setVerifyCode('') }} className="text-vx-muted hover:text-white">Giriş ekranına dön</button>
+          </div>
+          <p className="mt-5 text-xs leading-5 text-vx-muted">Doğrulama tamamlanana kadar hesabınız ve sipariş işlemleriniz aktif olmaz.</p>
+        </div>
+      </Modal>
+    )
+  }
+
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const switchTab = (next) => {
     setTab(next)
@@ -106,11 +158,25 @@ export default function AuthModal() {
 
     setBusy(true)
     try {
-      if (isRegister) await register({ name: form.name, email: form.email, password: form.password, acceptTerms: true })
-      else await login({ email: form.email, password: form.password })
+      if (isRegister) {
+        const data = await register({ name: form.name, email: form.email, password: form.password, acceptTerms: true })
+        setVerifyEmail(data.email || form.email.trim())
+        setVerificationEmail(data.email || form.email.trim())
+        setVerifyMailReady(data.mailSent !== false)
+        setView('verification')
+      } else {
+        await login({ email: form.email, password: form.password })
+      }
     } catch (err) {
-      setErrors(err.errors || {})
-      setServerError(err.message)
+      if (err.code === 'EMAIL_VERIFICATION_REQUIRED') {
+        setVerifyEmail(err.email || form.email.trim())
+        setVerificationEmail(err.email || form.email.trim())
+        setVerifyMailReady(err.mailSent !== false)
+        setView('verification')
+      } else {
+        setErrors(err.errors || {})
+        setServerError(err.message)
+      }
       setBusy(false)
     }
   }

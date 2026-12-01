@@ -47,6 +47,7 @@ export function AppProvider({ children }) {
   const cartRef = useRef(cart)
   cartRef.current = cart
   const [authNotice, setAuthNotice] = useState('')
+  const [verificationEmail, setVerificationEmail] = useState('')
   const pendingOrder = useRef(null) // product the visitor wanted to order before logging in
 
   // restore an existing session
@@ -135,7 +136,13 @@ export function AppProvider({ children }) {
     } else if (code) {
       api
         .exchange(code)
-        .then(finishAuth)
+        .then((data) => {
+          if (data.requiresEmailVerification) {
+            setVerificationEmail(data.email || '')
+            setAuthTab('login')
+            setAuthOpen(true)
+          } else finishAuth(data)
+        })
         .catch((err) => {
           setAuthNotice(err.message)
           setAuthTab('login')
@@ -156,7 +163,11 @@ export function AppProvider({ children }) {
   }, [finishAuth])
 
   const login = useCallback(async (payload) => finishAuth(await api.login(payload)), [finishAuth])
-  const register = useCallback(async (payload) => finishAuth(await api.register(payload)), [finishAuth])
+  const register = useCallback((payload) => api.register(payload), [])
+  const completeAuth = useCallback((data) => {
+    setVerificationEmail('')
+    finishAuth(data)
+  }, [finishAuth])
   const logout = useCallback(() => {
     tokenStore.set(null)
     setUser(null)
@@ -204,12 +215,12 @@ export function AppProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      user, setUser, checking, login, register, logout,
+      user, setUser, checking, login, register, completeAuth, verificationEmail, setVerificationEmail, logout,
       authOpen, authTab, authNotice, openAuth, closeAuth, resetToken, clearResetToken: () => setResetToken(''),
       orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, live, liveEvent,
       setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey,
     }),
-    [user, setUser, checking, login, register, logout, authOpen, authTab, authNotice, openAuth, closeAuth, resetToken, orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey, live, liveEvent]
+    [user, setUser, checking, login, register, completeAuth, verificationEmail, setVerificationEmail, logout, authOpen, authTab, authNotice, openAuth, closeAuth, resetToken, orderProduct, orderItems, openOrder, closeOrder, cart, addToCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, cartOpen, openCart, closeCart, cartToast, dismissCartToast, checkoutCart, completeCartKey, live, liveEvent]
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
