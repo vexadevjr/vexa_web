@@ -26,7 +26,7 @@ export default function ProductGallery({ images = [], name }) {
   return (
     <div className="flex flex-col min-w-0">
       <div className="relative">
-        <button type="button" onClick={() => setView(cur)} aria-label="Fotoğrafı büyüt" className="relative block w-full min-h-[260px] aspect-[16/9] overflow-hidden rounded-2xl border border-vx-line bg-vx-surface cursor-zoom-in">
+        <button type="button" onClick={() => setView(cur)} aria-label="Fotoğrafı büyüt" className="relative block w-full min-h-[280px] aspect-[16/10] overflow-hidden rounded-2xl border border-vx-line bg-vx-surface cursor-zoom-in">
           <FitImage src={list[cur]} alt={`${name} ${cur + 1}`} loading="eager" onError={() => setBroken((b) => ({ ...b, [list[cur]]: true }))} className="absolute inset-0" imgClass="" />
         </button>
         {list.length > 1 && (
@@ -38,9 +38,9 @@ export default function ProductGallery({ images = [], name }) {
         )}
       </div>
       {list.length > 1 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {list.map((src, n) => (
-            <button key={src} type="button" onClick={() => setI(n)} aria-label={`Fotoğraf ${n + 1}`} aria-current={n === cur} className={`relative shrink-0 w-20 h-16 overflow-hidden rounded-lg border-2 transition-colors ${n === cur ? 'border-vx-accent-text' : 'border-vx-line opacity-70 hover:opacity-100'}`}>
+            <button key={src} type="button" onClick={() => setI(n)} aria-label={`Fotoğraf ${n + 1}`} aria-current={n === cur} className={`relative shrink-0 w-[72px] h-[56px] overflow-hidden rounded-md border-2 transition-colors ${n === cur ? 'border-vx-accent-text' : 'border-vx-line opacity-70 hover:opacity-100'}`}>
               <img src={src} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
             </button>
           ))}

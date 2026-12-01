@@ -112,17 +112,17 @@ export default function ProductDetail() {
       </nav>
 
       {/* ───── above the fold: gallery on the left, everything needed to buy on the right ───── */}
-      <div className="product-detail-top grid grid-cols-1 xl:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] gap-5 items-stretch">
+      <div className="product-detail-top grid grid-cols-1 xl:grid-cols-[minmax(0,1.04fr)_minmax(420px,.96fr)] gap-5 xl:gap-6 items-start">
         <ProductGallery images={p.images || []} name={p.name} />
 
-        <div className="product-detail-summary flex flex-col min-w-0 h-full">
+        <div className="product-detail-summary flex flex-col min-w-0">
           <div className="product-detail-heading">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 h-6 inline-flex items-center rounded-md bg-vx-surface border border-vx-line text-[11px] font-semibold uppercase tracking-wide text-vx-accent-soft">{listName}</span>
               {p.subCategory && <span className="text-[12px] text-vx-muted">{p.subCategory}</span>}
               {p.popular && <span className="px-2.5 h-6 inline-flex items-center rounded-md bg-vx-accent text-[11px] font-semibold text-white">En çok tercih edilen</span>}
             </div>
-            <h1 className="mt-2 text-[25px] sm:text-[27px] font-extrabold leading-tight tracking-tight text-white">{p.name}</h1>
+            <h1 className="mt-2 text-[24px] sm:text-[26px] font-bold leading-tight tracking-tight text-white">{p.name}</h1>
             {total > 0 ? (
               <button onClick={() => go('yorumlar')} className="mt-2 inline-flex items-center gap-2 text-[14px] text-vx-muted hover:text-white">
                 <StarBar value={avg} className="w-4 h-4" /> <b className="text-white">{avg.toFixed(1)}</b> · {total} değerlendirme
@@ -134,13 +134,13 @@ export default function ProductDetail() {
           </div>
 
           {topFeatures.length > 0 && (
-            <ul className="product-detail-top-features grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 mt-3">
+            <ul className="product-detail-top-features grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 mt-3">
               {topFeatures.map((f) => <li key={f} className="flex items-start gap-2 text-[13px] leading-snug text-zinc-100"><Check className="w-4 h-4 mt-0.5 shrink-0 text-vx-accent-text" />{f}</li>)}
             </ul>
           )}
 
           {/* buy box */}
-          <div className="product-detail-buybox mt-auto rounded-2xl bg-vx-card border border-vx-accent/30 p-3 sm:p-3.5">
+          <div className="product-detail-buybox mt-4 rounded-xl bg-vx-card border border-vx-line p-3.5 sm:p-4">
             {sale && (
               <div className="mb-4 flex items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3">
                 <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-rose-500/90 text-white"><Tag className="w-4 h-4" /></span>
