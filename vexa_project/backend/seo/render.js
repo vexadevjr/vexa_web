@@ -194,6 +194,8 @@ function head(d, path, page, indexable) {
   const candidate = page.image && !String(page.image).startsWith('data:') ? page.image : null
   const img = abs(candidate || d.seo.image || '/og-image.jpg')
   const imgType = /\.(png)$/i.test(img) ? 'image/png' : 'image/jpeg'
+    const rawImg = page.image && !String(page.image).startsWith('data:') ? page.image : (d.seo.image || '/og-image.jpg')
+  const img = abs(rawImg)
   const title = esc(page.title)
   const desc = esc(trim(page.description, 200))
   const robots = indexable ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, nofollow'
@@ -216,6 +218,17 @@ function head(d, path, page, indexable) {
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${desc}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
+    `<meta property="og:image" content="${esc(img)}" />`,
+    `<meta property="og:image:secure_url" content="${esc(img)}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(d.seo.imageAlt || page.title)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${title}" />`,
+    `<meta name="twitter:description" content="${desc}" />`,
+    `<meta name="twitter:image" content="${esc(img)}" />`,
+    `<meta name="twitter:image:alt" content="${esc(d.seo.imageAlt || page.title)}" />`,
+  ]
     `<meta property="og:image" content="${esc(img)}" />`,
     `<meta property="og:image:secure_url" content="${esc(img)}" />`,
     ...(page.image ? [] : [`<meta property="og:image:type" content="image/jpeg" />`, `<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`]),
