@@ -1,6 +1,7 @@
 import { ArrowRight, BadgeCheck, Clock, Headphones, PackageCheck, ShieldCheck, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { DiscordIcon } from './Icons.jsx'
+import Button from './Button.jsx'
 import FitImage from './FitImage.jsx'
 import { iconFor } from '../lib/categories.js'
 import { useSite } from '../context/SiteContext.jsx'
@@ -17,21 +18,16 @@ const ASSURANCES = [
   { icon: Headphones, title: '7/24 destek', text: 'Talep üzerinden yanıt' },
 ]
 
-const BTN = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-5 text-[14px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 sm:w-auto'
-const BTN_PRIMARY = `${BTN} bg-violet-600 text-white hover:bg-violet-500`
-const BTN_SECONDARY = `${BTN} border border-white/[0.08] bg-[#18181b] text-zinc-100 hover:border-white/[0.16]`
-
 function StatCell({ icon: Icon, value, label, href }) {
   const v = useCountUp(value)
   const inner = (
     <>
-      <Icon className="h-[18px] w-[18px] text-zinc-500" />
-      <span className="mt-3 block text-[28px] font-semibold leading-none tracking-tight tabular-nums text-zinc-50">{nf(v)}</span>
-      <span className="mt-2 block text-[13px] text-zinc-400">{label}</span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-vx-line bg-vx-surface text-vx-accent-text"><Icon className="h-[18px] w-[18px]" /></span>
+      <span className="min-w-0"><span className="block text-[22px] font-extrabold leading-none tabular-nums text-white">{nf(v)}</span><span className="mt-1 block text-[12.5px] text-vx-muted">{label}</span></span>
     </>
   )
-  const cls = 'flex flex-col items-center px-5 py-6 text-center transition-colors'
-  return href ? <a href={href} {...external} className={`${cls} hover:bg-white/[0.03]`}>{inner}</a> : <div className={cls}>{inner}</div>
+  const cls = 'flex items-center gap-3.5 px-5 py-4 transition-colors'
+  return href ? <a href={href} {...external} className={`${cls} hover:bg-vx-surface`}>{inner}</a> : <div className={cls}>{inner}</div>
 }
 
 // Gerçek rakamlar: Discord üyesi, kayıtlı müşteri, teslim edilen sipariş. Boş olanlar gösterilmez.
@@ -46,7 +42,7 @@ function TrustStats() {
   if (!cells.length) return null
   const cols = cells.length === 1 ? 'sm:grid-cols-1' : cells.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
   return (
-    <div className={`vx-trust-stats grid grid-cols-1 ${cols} divide-y divide-white/[0.06] border-t border-white/[0.08] bg-[#09090b] sm:divide-x sm:divide-y-0`}>
+    <div className={`relative grid grid-cols-1 ${cols} divide-y divide-white/10 border-t border-white/10 bg-black/20 sm:divide-x sm:divide-y-0`}>
       {cells.map(({ key, ...c }) => <StatCell key={key} {...c} />)}
     </div>
   )
@@ -56,41 +52,41 @@ function TrustStats() {
 function PackagePanel({ items, routes }) {
   if (!items.length) {
     return (
-      <div className="flex h-full flex-col justify-center rounded-xl border border-white/[0.08] bg-[#09090b] p-6">
-        <ShieldCheck className="h-7 w-7 text-zinc-500" strokeWidth={1.6} />
-        <h2 className="mt-4 text-[16px] font-semibold text-zinc-50">İhtiyacınıza özel çözüm</h2>
-        <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-400">Kapsamı birlikte belirleyelim, size yazılı fiyat ve teslim süresi iletelim.</p>
-        <Link to={routes.contact} className="mt-5 inline-flex items-center gap-2 text-[14px] font-semibold text-zinc-100 hover:text-white">Teklif iste <ArrowRight className="h-4 w-4" /></Link>
+      <div className="flex h-full flex-col justify-center rounded-2xl border border-vx-line bg-vx-surface/70 p-6">
+        <ShieldCheck className="h-8 w-8 text-vx-accent-text" strokeWidth={1.6} />
+        <h2 className="mt-4 text-[17px] font-bold text-white">İhtiyacınıza özel çözüm</h2>
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-vx-muted">Kapsamı birlikte belirleyelim, size yazılı fiyat ve teslim süresi iletelim.</p>
+        <Link to={routes.contact} className="mt-5 inline-flex items-center gap-2 text-[14px] font-semibold text-vx-accent-text hover:text-white">Teklif iste <ArrowRight className="h-4 w-4" /></Link>
       </div>
     )
   }
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#09090b]">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
-        <h2 className="text-[13px] font-semibold text-zinc-50">En çok tercih edilen paketler</h2>
-        <span className="font-mono text-xs text-zinc-500">{items.length} paket</span>
+    <div className="vx-popular-panel flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/25 shadow-[0_30px_70px_-40px_rgba(0,0,0,0.95)] backdrop-blur-md">
+      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <h2 className="text-[14px] font-bold text-white">En çok tercih edilen paketler</h2>
+        <span className="rounded-md border border-vx-line bg-vx-card px-2 py-1 text-[11px] font-semibold text-vx-muted">{items.length} paket</span>
       </div>
-      <ul className="divide-y divide-white/[0.06]">
+      <ul className="divide-y divide-vx-line">
         {items.map((p) => {
           const cover = (p.images || [])[0]
           return (
             <li key={p.slug}>
-              <Link to={productPath(p)} className="group flex items-center gap-4 px-5 py-3 transition-colors hover:bg-white/[0.03]">
-                <span className="h-12 w-12 shrink-0 overflow-hidden rounded-md border border-white/[0.08] bg-[#18181b]">
-                  {cover ? <FitImage src={cover} alt="" className="h-full w-full" /> : <span className="grid h-full w-full place-items-center text-base font-bold text-zinc-500">{(p.name || '?').slice(0, 1)}</span>}
+              <Link to={productPath(p)} className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-vx-card">
+                <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-vx-line bg-vx-card">
+                  {cover ? <FitImage src={cover} alt="" className="h-full w-full" /> : <span className="grid h-full w-full place-items-center text-lg font-black text-white/50">{(p.name || '?').slice(0, 1)}</span>}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-medium text-zinc-50">{p.name}</span>
-                  <span className="block truncate text-[12.5px] text-zinc-400">{p.subCategory || p.tagline}</span>
+                  <span className="block truncate text-[14px] font-semibold text-white">{p.name}</span>
+                  <span className="block truncate text-[12.5px] text-vx-muted">{p.subCategory || p.tagline}</span>
                 </span>
-                <span className="shrink-0 text-[14px] font-semibold tracking-tight tabular-nums text-zinc-50">{priceLabel(p)}</span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-200" />
+                <span className="shrink-0 text-right"><span className="block text-[14px] font-bold tabular-nums text-white">{priceLabel(p)}</span></span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-vx-muted transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
               </Link>
             </li>
           )
         })}
       </ul>
-      <Link to={routes.contact} className="flex items-center justify-between border-t border-white/[0.06] px-5 py-3.5 text-[13px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.03] hover:text-white">Aradığınız paket yok mu? Özel teklif alın <ArrowRight className="h-4 w-4" /></Link>
+      <Link to={routes.contact} className="flex items-center justify-between border-t border-vx-line px-5 py-3.5 text-[13px] font-semibold text-vx-accent-text transition-colors hover:bg-vx-card hover:text-white">Aradığınız paket yok mu? Özel teklif alın <ArrowRight className="h-4 w-4" /></Link>
     </div>
   )
 }
@@ -105,24 +101,24 @@ export default function Hero() {
   const shown = picks.length ? picks : products.slice(0, 3)
 
   return (
-    <section id="home" className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114]">
-      <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,.92fr)] lg:gap-10 lg:py-12 xl:px-12">
+    <section id="home" className="relative overflow-hidden rounded-[28px] border border-white/10 bg-vx-card shadow-[0_40px_90px_-50px_rgba(0,0,0,0.95)]">
+      <div aria-hidden="true" className="vx-section-glow" />
+      <div aria-hidden="true" className="vx-section-grid" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+      <div className="relative vx-hero-layout relative grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,.92fr)] lg:gap-10 xl:px-12 xl:py-12">
         <div className="flex flex-col justify-center">
-          <span className="text-xs font-medium uppercase tracking-[0.14em] text-zinc-500">Vexstar Development</span>
-          <h1 className="mt-4 max-w-[720px] text-[2.15rem] font-semibold leading-[1.1] tracking-[-0.035em] text-zinc-50 sm:text-[2.8rem] xl:text-[3.1rem]">Markanız ve topluluğunuz için <span className="text-zinc-400">profesyonel dijital çözümler.</span></h1>
-          <p className="mt-4 max-w-[550px] text-[15px] leading-[1.7] text-zinc-400">Hazır paketlerle hemen sipariş verin ya da ihtiyacınıza özel yazılı teklif alın. Kapsam, fiyat ve teslim süresi baştan nettir.</p>
+          <span className="vx-eyebrow !mb-0">Vexstar Development</span>
+          <h1 className="mt-5 max-w-[720px] text-[2.15rem] font-bold leading-[1.07] tracking-[-0.045em] text-white sm:text-[3rem] xl:text-[3.35rem]">Markanız ve topluluğunuz için <span className="text-vx-accent-text">profesyonel dijital çözümler.</span></h1>
+          <p className="mt-4 max-w-[550px] text-[15px] leading-[1.75] text-zinc-300">Hazır paketlerle hemen sipariş verin ya da ihtiyacınıza özel yazılı teklif alın. Kapsam, fiyat ve teslim süresi baştan nettir.</p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            {c1 && <Link to={c1.path} className={BTN_PRIMARY}><I1 className="h-5 w-5" /> {c1.name}</Link>}
-            {c2 && <Link to={c2.path} className={BTN_SECONDARY}><I2 className="h-5 w-5" /> {c2.name}</Link>}
+            {c1 && <Button size="lg" className="w-full sm:w-auto" to={c1.path}><I1 className="h-5 w-5" /> {c1.name}</Button>}
+            {c2 && <Button size="lg" variant="secondary" className="w-full sm:w-auto" to={c2.path}><I2 className="h-5 w-5" /> {c2.name}</Button>}
           </div>
 
-          <ul className="mt-7 grid max-w-[650px] grid-cols-1 gap-3 sm:grid-cols-3">
+          <ul className="vx-assurance-grid mt-7 grid max-w-[650px] grid-cols-1 gap-3 sm:grid-cols-3">
             {ASSURANCES.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-[#09090b] px-3.5 py-3">
-                <Icon className="h-[18px] w-[18px] shrink-0 text-zinc-500" />
-                <span className="min-w-0"><span className="block text-[13px] font-medium leading-snug text-zinc-50">{title}</span><span className="mt-0.5 block text-[12px] leading-snug text-zinc-400">{text}</span></span>
-              </li>
+              <li key={title} className="vx-assurance flex min-h-[88px] items-center gap-3 rounded-xl border border-white/10 bg-[#211e2b] px-3.5 py-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-vx-line bg-[#302a3d] text-vx-accent-soft"><Icon className="h-[18px] w-[18px]" /></span><span className="min-w-0"><span className="block text-[13px] font-semibold leading-snug text-white">{title}</span><span className="mt-1 block text-[12px] leading-snug text-vx-muted">{text}</span></span></li>
             ))}
           </ul>
         </div>

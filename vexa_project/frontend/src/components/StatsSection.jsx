@@ -1,6 +1,7 @@
 import { Box, Users, ArrowRight } from 'lucide-react'
 import StarBar from './StarBar.jsx'
 import { DiscordIcon } from './Icons.jsx'
+import Shimmer from './Shimmer.jsx'
 import { useSite } from '../context/SiteContext.jsx'
 import { useStats } from '../hooks/useLive.js'
 import { external } from '../lib/scroll.js'
@@ -13,28 +14,27 @@ export function StatsGrid() {
   const stats = useStats()
   const ready = stats && stats.available
   const dash = stats ? '—' : '…'
-  const rated = ready && stats.reviewCount
 
-  const cell = 'flex flex-col items-center px-6 py-7 text-center'
-  const value = 'mt-3 text-3xl font-semibold leading-none tracking-tight tabular-nums text-zinc-50 sm:text-4xl'
-  const label = 'mt-2 text-[13px] text-zinc-400'
+  const items = [
+    { Icon: Box, value: ready ? num(stats.completedOrders) : dash, label: 'Teslim edilen sipariş' },
+    { Icon: Users, value: ready ? num(stats.customers) : dash, label: 'Kayıtlı müşteri' },
+  ]
 
   return (
-    <div className="grid grid-cols-1 divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-      <div className={cell}>
-        <Box className="h-5 w-5 text-zinc-500" strokeWidth={1.8} />
-        <div className={value}>{ready ? num(stats.completedOrders) : dash}</div>
-        <div className={label}>Teslim edilen sipariş</div>
-      </div>
-      <div className={cell}>
-        <Users className="h-5 w-5 text-zinc-500" strokeWidth={1.8} />
-        <div className={value}>{ready ? num(stats.customers) : dash}</div>
-        <div className={label}>Kayıtlı müşteri</div>
-      </div>
-      <div className={cell}>
-        <StarBar value={rated ? stats.average : 0} className="h-5 w-5" />
-        <div className={value}>{rated ? stats.average.toFixed(1) : dash}</div>
-        <div className={label}>{rated ? `Müşteri memnuniyeti (${num(stats.reviewCount)} yorum)` : 'Müşteri memnuniyeti (henüz yorum yok)'}</div>
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 px-6 py-8 rounded-2xl bg-vx-card border border-vx-line">
+      {items.map(({ Icon, value, label }) => (
+        <div key={label} className="flex flex-col items-center text-center">
+          <Icon className="w-6 h-6 text-vx-accent-text" strokeWidth={1.8} />
+          <div className="mt-4 text-3xl sm:text-4xl xl:text-5xl font-black text-white tracking-tight">{value}</div>
+          <div className="mt-2 text-[12px] sm:text-[13px] text-vx-muted">{label}</div>
+        </div>
+      ))}
+      <div className="col-span-2 flex flex-col items-center text-center pt-6 border-t border-vx-line">
+        <StarBar value={ready && stats.reviewCount ? stats.average : 0} className="w-8 h-8 sm:w-9 sm:h-9" />
+        <div className="mt-3 text-3xl sm:text-4xl font-black text-white tracking-tight">{ready && stats.reviewCount ? stats.average.toFixed(1) : dash}</div>
+        <div className="mt-1 text-[12px] sm:text-[13px] text-vx-muted">
+          {ready && stats.reviewCount ? `Müşteri memnuniyeti (${num(stats.reviewCount)} yorum)` : 'Müşteri memnuniyeti (henüz yorum yok)'}
+        </div>
       </div>
     </div>
   )
@@ -43,22 +43,21 @@ export function StatsGrid() {
 export default function StatsSection() {
   const { links } = useSite()
   return (
-    <div>
+    <div className="">
       <a
         href={links.discord}
         {...external}
-        className="group flex items-center gap-5 rounded-2xl border border-white/[0.08] bg-[#111114] p-6 transition-colors hover:border-white/[0.16]"
+        className="group relative overflow-hidden flex items-center gap-5 p-7 rounded-2xl bg-gradient-to-r from-vx-accent/20 to-vx-card border border-vx-accent/40 hover:border-vx-accent-text/60 transition-colors duration-300"
       >
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-[#18181b]">
-          <DiscordIcon className="h-6 w-6 text-zinc-200" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="text-[16px] font-semibold text-zinc-50">Discord Sunucumuza Katılın</div>
-          <div className="mt-0.5 text-[13px] text-zinc-400">Güncellemeleri ve duyuruları kaçırmayın.</div>
+        <Shimmer />
+        <DiscordIcon className="relative w-12 h-12 shrink-0 text-vx-accent-soft" />
+        <div className="relative flex-1 min-w-0">
+          <div className="text-[16px] font-semibold text-white">Discord Sunucumuza Katılın</div>
+          <div className="text-[13px] text-vx-muted mt-0.5">Güncellemeleri ve duyuruları kaçırmayın.</div>
         </div>
-        <span className="flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-5 text-[13px] font-semibold text-white transition-colors group-hover:bg-violet-500">
+        <span className="relative flex items-center gap-2 h-10 px-5 rounded-full text-[13px] font-semibold text-white bg-vx-surface border border-vx-line group-hover:bg-vx-accent group-hover:border-vx-accent transition-colors duration-300">
           Katıl
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
         </span>
       </a>
     </div>
