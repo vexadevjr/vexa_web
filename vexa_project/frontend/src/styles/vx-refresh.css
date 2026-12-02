@@ -1,12 +1,12 @@
-/* Vexstar yüzey katmanı: Önceki SS'teki mor-lavanta palet + light glass (camsı) tasarım */
+/* Vexstar yüzey katmanı: İlk SS'teki aydınlık mor-lavanta kutular + Camsı 3'lü Kart Tasarımı */
 
 :root {
-  --vx-glass-line: rgba(255, 255, 255, 0.09);
+  --vx-glass-line: rgba(191, 170, 255, 0.16);
   --vx-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --vx-r: 1.125rem;
 }
 
-/* 1. Önceki SS'teki Orijinal Renk Değişkenleri (Birebir Korundu) */
+/* 1. İlk SS'teki Orijinal Renk Değişkenleri */
 html {
   --vx-bg: 14 13 20 !important;
   --vx-bg-end: 19 17 27 !important;
@@ -20,11 +20,11 @@ html {
   --vx-muted: 196 190 211 !important;
 }
 
-/* 2. Arka Plan: Önceki SS'teki derin gece moru + cam kırılması için yumuşak ışıklar */
+/* 2. Arka Plan: İlk SS'teki derin mor zemin */
 body {
   background:
-    radial-gradient(900px 520px at 8% -12%, rgba(124, 82, 240, 0.16), transparent 65%),
-    radial-gradient(800px 520px at 100% 18%, rgba(70, 120, 210, 0.10), transparent 62%),
+    radial-gradient(950px 540px at 8% -10%, rgba(124, 82, 240, 0.18), transparent 65%),
+    radial-gradient(850px 520px at 98% 15%, rgba(106, 63, 224, 0.12), transparent 62%),
     linear-gradient(180deg, #0e0d14, #13111b) fixed !important;
   font-variant-numeric: normal;
 }
@@ -33,10 +33,31 @@ body::before { display: none !important; }
 ::-webkit-scrollbar-track { background: #0e0d14; }
 ::-webkit-scrollbar-thumb { background: #363149; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
-.rounded-2xl { border-radius: 14px; }
-.rounded-3xl { border-radius: 18px; }
 
-/* 3. Camsı Yüzeyler (Light Glass Layer — Önceki SS Renklerinin Yarı Saydam Cam Hali) */
+/* 3. Hero Kutusu (#home): İlk SS'teki gibi daha aydınlık, mor-lavanta ışıklı cam */
+#home {
+  background:
+    radial-gradient(75% 95% at 92% 15%, rgba(124, 82, 240, 0.24), transparent 70%),
+    linear-gradient(135deg, rgba(35, 31, 52, 0.85), rgba(26, 23, 40, 0.78)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid rgba(191, 170, 255, 0.2) !important;
+  border-radius: 1.5rem !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 55px -30px rgba(4, 8, 20, 0.85) !important;
+}
+#home .vx-section-glow, #home .vx-section-grid { display: none !important; }
+#home > div[aria-hidden="true"] { display: none !important; }
+#home .vx-popular-panel,
+#home .vx-assurance,
+#home > div:last-child {
+  background: rgba(23, 21, 34, 0.68) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border-color: rgba(191, 170, 255, 0.15) !important;
+}
+#home h1 .text-vx-accent-text { color: #bfaaff; }
+
+/* 4. Yeni Eklenen 3'lü Hizmet Kartları (.vx-category-card) ve Tüm Ürün Kartları */
 [class~="bg-vx-card"],
 .vx-category-card,
 .vx-product-card,
@@ -44,18 +65,14 @@ body::before { display: none !important; }
 .vx-cart-summary,
 .vx-empty-cart,
 .product-detail-buybox,
-.vx-popular-panel,
-#home .vx-popular-panel,
-.vx-assurance,
 .vx-search-results,
 .auth-modal {
-  background-color: rgba(30, 27, 43, 0.62) !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: blur(14px) saturate(130%) !important;
-  backdrop-filter: blur(14px) saturate(130%) !important;
-  border-color: var(--vx-glass-line) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 16px 36px -24px rgba(4, 8, 20, 0.75) !important;
-  transition: transform 0.35s var(--vx-ease), border-color 0.25s, box-shadow 0.35s var(--vx-ease), background-color 0.25s !important;
+  background: linear-gradient(180deg, rgba(36, 32, 54, 0.78), rgba(28, 25, 42, 0.72)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+  backdrop-filter: blur(16px) saturate(135%) !important;
+  border-color: rgba(191, 170, 255, 0.16) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 16px 36px -24px rgba(4, 8, 20, 0.75) !important;
+  transition: transform 0.35s var(--vx-ease), border-color 0.25s, box-shadow 0.35s var(--vx-ease), background 0.25s !important;
 }
 
 article[class~="bg-vx-card"]:hover,
@@ -64,50 +81,41 @@ figure[class~="bg-vx-card"]:hover,
 .vx-product-card:hover {
   transform: translateY(-3px) !important;
   border-color: rgba(191, 170, 255, 0.45) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 44px -26px rgba(4, 8, 20, 0.85) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 24px 44px -26px rgba(124, 82, 240, 0.25) !important;
 }
 
-/* 4. Hero Kutusu (Camsı + Önceki SS Mor-Lavanta Tonu) */
-#home {
-  background: linear-gradient(135deg, rgba(30, 27, 43, 0.72), rgba(23, 21, 34, 0.62)) !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
-  backdrop-filter: blur(16px) saturate(130%) !important;
-  border: 1px solid var(--vx-glass-line) !important;
-  border-radius: 18px !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 50px -34px rgba(4, 8, 20, 0.8) !important;
+.vx-category-card-head > span:first-child {
+  background: rgba(124, 82, 240, 0.18) !important;
+  border-color: rgba(124, 82, 240, 0.32) !important;
+  color: #bfaaff !important;
 }
-#home .vx-section-glow, #home .vx-section-grid { display: none !important; }
-#home > div[aria-hidden="true"] { display: none !important; }
-#home > div:last-child { background: rgba(23, 21, 34, 0.55) !important; border-color: var(--vx-glass-line) !important; }
-#home h1 .text-vx-accent-text { color: #bfaaff; }
 
 /* 5. Yan Menü, Üst Çubuk (Navbar) ve Footer: Buzlu Cam */
 header, header.fixed {
-  background-color: rgba(14, 13, 20, 0.62) !important;
+  background-color: rgba(14, 13, 20, 0.65) !important;
   background-image: none !important;
   -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
   backdrop-filter: blur(18px) saturate(140%) !important;
-  border-color: var(--vx-glass-line) !important;
+  border-color: rgba(191, 170, 255, 0.14) !important;
   box-shadow: none !important;
 }
 aside {
-  background-color: rgba(23, 21, 34, 0.72) !important;
+  background-color: rgba(23, 21, 34, 0.75) !important;
   background-image: none !important;
   -webkit-backdrop-filter: blur(18px) saturate(130%) !important;
   backdrop-filter: blur(18px) saturate(130%) !important;
-  border-color: var(--vx-glass-line) !important;
+  border-color: rgba(191, 170, 255, 0.14) !important;
 }
 footer {
-  background-color: rgba(23, 21, 34, 0.62) !important;
+  background-color: rgba(23, 21, 34, 0.68) !important;
   background-image: none !important;
   -webkit-backdrop-filter: blur(14px) !important;
   backdrop-filter: blur(14px) !important;
-  border-color: var(--vx-glass-line) !important;
+  border-color: rgba(191, 170, 255, 0.14) !important;
   border-radius: 16px;
 }
 
-/* 6. Butonlar: Önceki SS'teki Vexstar Moru */
+/* 6. Butonlar ve Arama Kutusu */
 [class*="from-violet-"], [class*="from-[#"] {
   background-image: none !important;
   background-color: #7c52f0 !important;
@@ -119,57 +127,26 @@ footer {
 }
 .shimmer-line { display: none !important; }
 
-/* 7. Başlıklar ve Arama Kutusu */
 h1, h2, h3 { letter-spacing: -0.02em; }
 .vx-eyebrow { font-size: 11.5px; letter-spacing: 0.12em; color: #bfaaff; margin-bottom: 10px; }
 .vx-eyebrow::before { display: none; }
 
 .vx-search-field {
-  background: rgba(23, 21, 34, 0.6) !important;
+  background: rgba(23, 21, 34, 0.65) !important;
   -webkit-backdrop-filter: blur(10px) !important;
   backdrop-filter: blur(10px) !important;
-  border-color: var(--vx-glass-line) !important;
+  border-color: rgba(191, 170, 255, 0.16) !important;
   box-shadow: none !important;
 }
 .vx-search-field:hover { border-color: rgba(191, 170, 255, 0.5) !important; }
 .vx-search-field.is-open, .vx-search-field:focus-within {
-  background: rgba(23, 21, 34, 0.8) !important;
+  background: rgba(23, 21, 34, 0.85) !important;
   border-color: #bfaaff !important;
   box-shadow: 0 0 0 3px rgba(124, 82, 240, 0.22) !important;
 }
 .vx-search-icon { background: rgba(124, 82, 240, 0.18); border-color: transparent; color: #bfaaff; }
-.vx-search-hint { background: rgba(30, 27, 43, 0.7); border-color: var(--vx-glass-line); color: #c4bed3; }
+.vx-search-hint { background: rgba(30, 27, 43, 0.75); border-color: rgba(191, 170, 255, 0.16); color: #c4bed3; }
 .vx-search-result:hover { background: rgba(124, 82, 240, 0.16); }
 
-/* 8. Hizmetlerimiz Bölümü (Camsı Çerçeve + Düzen) */
-.vx-svc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.vx-svc-quote { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--vx-glass-line); border-radius: 10px; background: rgba(30, 27, 43, 0.62); backdrop-filter: blur(10px); font-size: 13.5px; font-weight: 600; color: #fff; transition: border-color .2s, background-color .2s; }
-.vx-svc-quote:hover { border-color: #bfaaff; background: rgba(124, 82, 240, 0.15); }
-.vx-svc-list { margin-top: 24px; border: 1px solid var(--vx-glass-line); border-radius: 16px; background: rgba(30, 27, 43, 0.62); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 16px 36px -24px rgba(4, 8, 20, 0.75); overflow: hidden; }
-.vx-svc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 240px; gap: 0 24px; align-items: start; padding: 26px 28px; transition: background-color .2s; }
-.vx-svc-row + .vx-svc-row { border-top: 1px solid var(--vx-glass-line); }
-.vx-svc-row:hover { background: rgba(255, 255, 255, 0.03); }
-.vx-svc-index { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: #c4bed3; font-variant-numeric: tabular-nums; padding-top: 10px; }
-.vx-svc-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.vx-svc-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: rgba(124, 82, 240, 0.18); border: 1px solid rgba(124, 82, 240, 0.3); color: #bfaaff; }
-.vx-svc-count { font-size: 12px; color: #c4bed3; padding: 2px 8px; border: 1px solid var(--vx-glass-line); border-radius: 6px; }
-.vx-svc-desc { margin-top: 10px; max-width: 62ch; font-size: 14px; line-height: 1.7; color: #c4bed3; }
-.vx-svc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; list-style: none; padding: 0; }
-.vx-svc-chip { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--vx-glass-line); border-radius: 7px; font-size: 13px; color: #ede7ff; background: rgba(23, 21, 34, 0.6); transition: border-color .2s, color .2s, background-color .2s; }
-.vx-svc-chip:hover { border-color: #bfaaff; color: #fff; background: rgba(124, 82, 240, 0.16); }
-.vx-svc-chip-more { color: #c4bed3; }
-.vx-svc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; text-align: right; }
-.vx-svc-from { font-size: 12px; color: #c4bed3; }
-.vx-svc-price { margin-top: 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
-.vx-svc-price span { font-size: 13px; font-weight: 500; color: #c4bed3; }
-.vx-svc-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; min-width: 128px; padding: 0 16px; border-radius: 9px; background: #7c52f0; color: #fff; font-size: 13.5px; font-weight: 600; transition: background-color .2s, transform .2s; }
-.vx-svc-go:hover { background: #6a3fe0; transform: translateY(-1px); }
-
 /* Admin light tema koruması */
-.vx-light [class~="bg-vx-card"], .vx-light aside, .vx-light header, .vx-light footer { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: #fff !important; }
-
-@media (max-width: 900px) {
-  .vx-svc-row { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px 18px; }
-  .vx-svc-index { display: none; }
-  .vx-svc-side { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; }
-}
+.vx-light [class~="bg-vx-card"], .vx-light aside, .vx-light header, .vx-light footer { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: #fff !important; }
