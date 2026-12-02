@@ -89,18 +89,19 @@ export const siteConfig = {
   brand: {
     name: 'Vexstar Development',
     colors: {
-      bg: '#0b0d13',          // Çok koyu, temiz kurumsal gece mavisi-antrasit zemin
-      bgEnd: '#10131c',       // Arka plan geçiş bitişi
-      surface: '#141824',     // Sol menü (sidebar) ve üst bar yüzeyi
-      card: '#191e2e',        // Kartların arka planı (net ayrışan kurumsal koyu gri-lacivert)
-      line: '#283047',        // İnce, modern çerçeve ve ayırıcı çizgiler
-      accent: '#6d4aff',      // Logoyla tam uyumlu, doygun kurumsal kraliyet moru/indigo
-      accentHover: '#5b36f5', // Buton hover rengi
-      accentSoft: '#ebe6ff',  // Açık tonlu vurgu yüzeyi
-      accentText: '#b4a2ff',  // Koyu zeminde yüksek okunabilirlik sunan lavanta metin
-      muted: '#9ca3af',       // Göz yormayan, dengeli kurumsal gri ikincil metinler
+      bg: '#09090b',          // Saf kurumsal karbon siyahı (morluk sıfır)
+      bgEnd: '#0c0c0f',       // Çok hafif derinlik veren alt zemin
+      surface: '#111115',     // Sol menü ve iç kutular için nötr koyu grafit
+      card: '#18181d',        // Ana hero ve ürün kartları (nötr antrasit, mor değil)
+      line: '#27272f',        // Mor yerine sade, keskin kurumsal gri çerçeve çizgileri
+      accent: '#6d4aff',      // Sadece butonlarda ve aktif sekmede logo uyumlu ağırbaşlı indigo-mor
+      accentHover: '#5a38e6', // Buton üzerine gelindiğindeki koyu ton
+      accentSoft: '#ede9fe',  // Açık vurgu yüzeyi
+      accentText: '#a78bfa',  // Küçük etiketlerde yumuşak lavanta
+      muted: '#a1a1aa',       // Mor alt tonu olmayan, net okunan kurumsal gümüş gri yazı
     },
   },
+
 
 
   // PLACEHOLDER contact details
