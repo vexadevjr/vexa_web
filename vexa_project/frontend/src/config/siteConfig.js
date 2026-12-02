@@ -86,7 +86,7 @@ export const siteConfig = {
     },
   },
 
-   brand: {
+  brand: {
     name: 'Vexstar Development',
     colors: {
       bg: '#090b12',          // Çok derin gece safiri (soluk gri değil, zengin koyu zemin)
@@ -101,6 +101,7 @@ export const siteConfig = {
       muted: '#9ea8c2',       // Soğuk mavi-gümüş alt tonlu, asla soluk durmayan okunaklı gri-mavi yazı
     },
   },
+
   // PLACEHOLDER contact details
   contact: {
     email: 'info@vexstar.com.tr',
