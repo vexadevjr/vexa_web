@@ -26,7 +26,7 @@ export default function ProductCard({ product, categoryName = '' }) {
   const inCart = cart.some((i) => i.key === `${product.slug}:${terms.length ? months : 'once'}`)
 
   return (
-    <article id={product.slug} className={`group relative flex flex-col h-full vx-product-card rounded-xl bg-vx-card border p-2.5 pb-3 transition-all duration-300 hover:shadow-[0_28px_60px_-30px_rgba(124,58,237,0.65)] ${product.popular ? 'border-vx-accent/60' : 'border-vx-line hover:border-vx-accent-text/40'}`}>
+    <article id={product.slug} className={`group relative flex flex-col h-full vx-product-card rounded-xl bg-vx-card border p-2.5 pb-3 transition-colors duration-200 ${product.popular ? 'border-vx-accent/60' : 'border-vx-line hover:border-vx-accent-text/40'}`}>
       <div className="relative">
         {cover ? (
           <FitImage src={cover} alt={product.name} className="aspect-[16/10] rounded-lg" imgClass="transition-transform duration-500 group-hover:scale-[1.04]" />
