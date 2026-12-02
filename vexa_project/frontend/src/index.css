@@ -1346,44 +1346,44 @@ aside {
   backdrop-filter: blur(20px) !important;
   border-color: rgba(191, 170, 255, 0.25) !important;
 }
-/* ═════════ Modern Architectural Glass (Anti-AI Template Layer) ═════════ */
+/* ═════════ Canlı Gece Safiri & Aydınlık Cam Katmanı ═════════ */
 
-/* 1. Arka plan: Abartılı neon spotlar yerine çok derin, sakin, pürüzsüz zemin */
+/* 1. Arka Plan: Karanlık siyah yerine derin, canlı gece indigosu ve üstten süzülen gün ışığı */
 body {
   background:
-    radial-gradient(1200px 600px at 15% -10%, rgba(124, 82, 240, 0.11), transparent 65%),
-    linear-gradient(180deg, #0b0a10 0%, #0f0e16 100%) fixed !important;
+    radial-gradient(1100px 620px at 18% -8%, rgba(124, 82, 240, 0.24), transparent 65%),
+    radial-gradient(900px 540px at 88% 12%, rgba(79, 70, 229, 0.18), transparent 60%),
+    linear-gradient(180deg, #121324 0%, #16182e 100%) fixed !important;
 }
 
-/* 2. Üst Navbar ve Yan Menü: Yüksek bulanıklıklı gerçek buzlu cam + ince alt sınır */
+/* 2. Üst Navbar ve Yan Menü: Aydınlık, şeffaf safir cam */
 header, header.fixed {
-  background-color: rgba(11, 10, 16, 0.65) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  backdrop-filter: blur(24px) saturate(160%) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.7) !important;
+  background-color: rgba(20, 22, 42, 0.65) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  border-bottom: 1px solid rgba(196, 181, 253, 0.15) !important;
 }
 
 aside {
-  background-color: rgba(16, 15, 24, 0.72) !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
-  backdrop-filter: blur(24px) saturate(150%) !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background-color: rgba(24, 26, 48, 0.72) !important;
+  background-image: linear-gradient(180deg, rgba(124, 82, 240, 0.08), transparent 70%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+  backdrop-filter: blur(22px) saturate(150%) !important;
+  border-right: 1px solid rgba(196, 181, 253, 0.14) !important;
 }
 
-/* 3. Üstteki Turuncu/Pembe Duyuru Bandını Sakin, Şık Cam Şeride Çevir */
+/* 3. Üst Duyuru Bandı: Sakin ama canlı indigo cam */
 header [class*="from-amber-"],
 header [class*="from-orange-"],
 header [class*="bg-gradient-to-r"] {
-  background: rgba(255, 255, 255, 0.04) !important;
+  background: rgba(124, 82, 240, 0.14) !important;
   background-image: none !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
-  color: #e4e4e7 !important;
+  border: 1px solid rgba(167, 139, 250, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  color: #f4f4f5 !important;
 }
 
-/* 4. Hero Kutusu ve Tüm Kartlar: Fiziksel cam kalınlığı (üstte 1px ışık kırılması) */
+/* 4. Hero Kutusu ve Kartlar: Karanlık gri yerine ışıklı, canlı safir-indigo cam */
 #home,
 [class~="bg-vx-card"],
 .vx-category-card,
@@ -1391,57 +1391,55 @@ header [class*="bg-gradient-to-r"] {
 .vx-cart-item,
 .vx-cart-summary,
 .product-detail-buybox {
-  background-color: rgba(24, 22, 35, 0.58) !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
-  backdrop-filter: blur(20px) saturate(140%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background-color: rgba(32, 35, 64, 0.62) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.01) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  border: 1px solid rgba(196, 181, 253, 0.16) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    0 20px 45px -25px rgba(0, 0, 0, 0.85) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 20px 45px -25px rgba(8, 10, 24, 0.8) !important;
   transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease !important;
 }
 
-/* Kart Hover: Neon parlama yerine zarif cam aydınlanması */
 [class~="bg-vx-card"]:hover,
 .vx-category-card:hover,
 .vx-product-card:hover {
-  background-color: rgba(30, 27, 44, 0.68) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
+  background-color: rgba(38, 42, 76, 0.72) !important;
+  border-color: rgba(196, 181, 253, 0.3) !important;
   transform: translateY(-2px) !important;
 }
 
-/* 5. İç Paneller ve Arama Kutusu: Gömülü füme cam efekti */
+/* 5. İç Paneller ve Arama Kutusu: Aydınlık ve temiz derinlik */
 #home .vx-popular-panel,
 #home .vx-assurance,
 #home > div:last-child,
 .vx-search-field {
-  background-color: rgba(14, 13, 20, 0.55) !important;
+  background-color: rgba(22, 24, 46, 0.65) !important;
   -webkit-backdrop-filter: blur(16px) !important;
   backdrop-filter: blur(16px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(196, 181, 253, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
-/* 6. Butonlar: Neon glow yerine keskin, kaliteli dokunsal buton */
+/* 6. Butonlar: Canlı, dolgun ve net Vexstar moru */
 [class*="from-violet-"],
 [class*="from-[#"] {
-  background: #7c52f0 !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0)) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+  background: linear-gradient(135deg, #8358f7, #683ce0) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -8px rgba(124, 82, 240, 0.65) !important;
 }
 [class*="from-violet-"]:hover,
 [class*="from-[#"]:hover {
-  background-color: #6d42e5 !important;
+  filter: brightness(1.08);
   transform: translateY(-1px) !important;
 }
 
-/* 7. Açılır Menüler: Yüksek okunabilirlikli koyu cam */
+/* 7. Açılır Menüler */
 [role="menu"],
 .vx-search-results {
-  background-color: rgba(20, 18, 30, 0.92) !important;
+  background-color: rgba(26, 28, 52, 0.95) !important;
   -webkit-backdrop-filter: blur(24px) !important;
   backdrop-filter: blur(24px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(196, 181, 253, 0.22) !important;
 }
