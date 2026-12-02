@@ -7,6 +7,7 @@ import { SiteProvider } from './context/SiteContext.jsx'
 import { applyBrand } from './lib/brand.js'
 import './index.css'
 import './theme.css'
+import './styles/vx-refresh.css'
 
 applyBrand()
 
