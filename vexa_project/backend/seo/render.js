@@ -1,7 +1,4 @@
 'use strict'
-// Server-side SEO: every HTML request gets its own <title>, description, canonical, Open Graph / Twitter
-// tags, JSON-LD structured data and a crawlable text snapshot, so search engines and link previews
-// (Discord, WhatsApp, Telegram, X, LinkedIn ...) see real content even though the site is a React SPA.
 const config = require('../config/appConfig')
 const Setting = require('../models/Setting')
 const { isConnected } = require('../config/db')
@@ -16,7 +13,6 @@ const abs = (p) => (/^https?:\/\//i.test(p) ? p : `${SITE}${p.startsWith('/') ? 
 const jsonLd = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`
 const trim = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 
-// ---- data (config defaults + admin edits + products), cached for 60 seconds ----
 let dataCache = { at: 0, value: null }
 async function getData() {
   if (dataCache.value && Date.now() - dataCache.at < 10000) return dataCache.value
@@ -48,13 +44,10 @@ async function getData() {
   return value
 }
 
-
-
 const hasTerms = (p) => !Array.isArray(p.terms) || p.terms.length > 0
 const priceText = (p) => (p.price == null ? 'Teklif alın' : `${p.priceFrom ? 'Başlangıç ' : ''}${Number(p.price).toLocaleString('tr-TR')} ₺${hasTerms(p) ? ' / ay' : ''}`)
 const productsOf = (d, cat) => d.products.filter((p) => p.category === cat)
 
-// ---- product pages: /urunler/<slug> ----
 const catOf = (d, p) => d.categories.find((c) => c.id === p.category) || { name: 'Hizmetler', path: '/' }
 const categoryPage = (d, c) => ({ category: c, title: c.seoTitle || `${c.name} | Vexstar`, description: c.seoDescription || c.description || `${c.name} hizmetleri.`, h1: c.title || c.name, changefreq: 'weekly', priority: '0.9' })
 function productPage(d, p) {
@@ -69,8 +62,6 @@ function productPage(d, p) {
     priority: '0.8',
   }
 }
-
-// ---- structured data ----
 function organization(d) {
   const sameAs = ['discord', 'github', 'youtube', 'x'].map((k) => d.links[k]).filter((u) => u && /^https:\/\//.test(u) && new URL(u).pathname.length > 1)
   const org = {
@@ -92,13 +83,14 @@ function organization(d) {
 }
 
 function productNode(d, p, pagePath) {
+  const rawImg = p.images && p.images[0] && !String(p.images[0]).startsWith('data:') ? p.images[0] : (d.seo.image || '/og-image.jpg')
   const node = {
     '@type': 'Product',
     name: p.name,
     description: p.description || p.tagline,
     category: p.category === 'web' ? 'Web sitesi hizmeti' : 'Discord bot hizmeti',
     brand: { '@type': 'Brand', name: d.seo.siteName || 'Vexstar' },
-    image: abs((p.images && p.images[0]) || d.seo.image || '/og-image.jpg'),
+    image: abs(rawImg),
     url: `${SITE}${pagePath}#${p.slug}`,
   }
   if ((p.specs || []).length) node.additionalProperty = p.specs.map((s) => ({ '@type': 'PropertyValue', name: s.k, value: s.v }))
@@ -107,7 +99,7 @@ function productNode(d, p, pagePath) {
       '@type': 'Offer',
       priceCurrency: 'TRY',
       price: String(p.price),
-      availability: 'https://schema.org/InStock',
+      availability: 'https://schema.org',
       url: `${SITE}${pagePath}#${p.slug}`,
       seller: { '@id': `${SITE}/#organization` },
     }
@@ -165,8 +157,6 @@ function graph(d, path, page) {
   }
   return { '@context': 'https://schema.org', '@graph': nodes }
 }
-
-// ---- crawlable snapshot (replaced by React once the app loads) ----
 function productList(d, list, path) {
   return `<ul>${list.map((p) => `<li id="${esc(p.slug)}"><h3>${esc(p.name)}</h3><p>${esc(p.tagline || '')}</p>${p.description ? `<p>${esc(p.description)}</p>` : ''}<ul>${(p.features || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ul><p>Fiyat: ${esc(priceText(p))}${p.period ? ` (${esc(p.period)})` : ''}</p></li>`).join('')}</ul>`
 }
@@ -184,15 +174,11 @@ function snapshot(d, path, page) {
   } else if (page.category) body += `<p>${esc(page.category.description || '')}</p>${productList(d, productsOf(d, page.category.id), path)}`
   else if (path === '/portfoy') body += `<ul>${d.portfolio.map((p) => `<li><h3>${esc(p.title)}</h3><p>${esc(p.client)} · ${esc(p.category)}</p><p>${esc(p.result)}</p></li>`).join('')}</ul>`
   else if (path === '/iletisim') body += `<p>E-posta: ${esc(d.contact.email || '')}</p><p>${esc(d.contact.hours || '')}</p>${faqHtml(d.faq)}`
-  // kept off-screen (not display:none) until React replaces it; identical to what the app renders
   return `<div id="seo-snapshot" class="vx-snapshot">${nav}<main>${body}</main></div>`
 }
 
-// ---- head ----
 function head(d, path, page, indexable) {
   const url = `${SITE}${path === '/' ? '/' : path}`
-  const candidate = page.image && !String(page.image).startsWith('data:') ? page.image : null
-  const imgType = /\.(png)$/i.test(img) ? 'image/png' : 'image/jpeg'
   const rawImg = page.image && !String(page.image).startsWith('data:') ? page.image : (d.seo.image || '/og-image.jpg')
   const img = abs(rawImg)
   const title = esc(page.title)
@@ -228,23 +214,12 @@ function head(d, path, page, indexable) {
     `<meta name="twitter:image" content="${esc(img)}" />`,
     `<meta name="twitter:image:alt" content="${esc(d.seo.imageAlt || page.title)}" />`,
   ]
-    `<meta property="og:image" content="${esc(img)}" />`,
-    `<meta property="og:image:secure_url" content="${esc(img)}" />`,
-    ...(page.image ? [] : [`<meta property="og:image:type" content="image/jpeg" />`, `<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`]),
-    `<meta property="og:image:alt" content="${esc(d.seo.imageAlt || page.title)}" />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${title}" />`,
-    `<meta name="twitter:description" content="${desc}" />`,
-    `<meta name="twitter:image" content="${esc(img)}" />`,
-    `<meta name="twitter:image:alt" content="${esc(d.seo.imageAlt || page.title)}" />`,
-  ]
   if (config.googleVerification) lines.push(`<meta name="google-site-verification" content="${esc(config.googleVerification)}" />`)
   if (config.bingVerification) lines.push(`<meta name="msvalidate.01" content="${esc(config.bingVerification)}" />`)
   if (indexable) lines.push(jsonLd(graph(d, path, page)))
   return lines.join('\n    ')
 }
 
-// ---- public API ----
 function cleanPath(p) {
   const x = decodeURI(p || '/').replace(/\/+$/, '')
   return x === '' ? '/' : x
@@ -292,7 +267,7 @@ async function sitemap(req, res) {
   const urls = entries
     .map(([p, v]) => `  <url>\n    <loc>${esc(SITE + (p === '/' ? '/' : p))}</loc>\n    <lastmod>${day}</lastmod>\n    <changefreq>${v.changefreq || 'monthly'}</changefreq>\n    <priority>${v.priority || '0.5'}</priority>\n  </url>`)
     .join('\n')
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`)
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://sitemaps.org">\n${urls}\n</urlset>\n`)
 }
 
 module.exports = { renderPage, robots, sitemap }
