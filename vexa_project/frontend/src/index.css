@@ -1247,3 +1247,405 @@ body::before { opacity: .16; background-size: 36px 36px; }
   .product-detail-top { gap: 16px !important; }
   .product-detail-buybox { margin-top: 14px !important; }
 }
+
+/* =========================================
+   VEXSTAR - MODERN SERVICE CATALOGUE
+========================================= */
+
+.vx-services-section {
+  position: relative;
+}
+
+.vx-services-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(190,180,210,.13);
+}
+
+.vx-services-note {
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border: 1px solid rgba(190,180,210,.15);
+  border-radius: 11px;
+  background: rgba(255,255,255,.025);
+}
+
+.vx-services-note-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #c6b1f3;
+  background: rgba(142,108,205,.14);
+}
+
+.vx-services-note strong,
+.vx-services-note small {
+  display: block;
+}
+
+.vx-services-note strong {
+  color: #e9e5f1;
+  font-size: 12px;
+}
+
+.vx-services-note small {
+  margin-top: 2px;
+  color: #9690a4;
+  font-size: 11px;
+}
+
+/* Service cards */
+
+.vx-category-grid {
+  grid-auto-rows: 1fr;
+}
+
+.vx-service-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 360px;
+  padding: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(190,180,210,.16);
+  border-radius: 15px;
+  background: linear-gradient(
+    180deg,
+    #211e2a 0%,
+    #1b1923 100%
+  );
+  box-shadow: 0 12px 30px -28px rgba(0,0,0,.9);
+  transition: .2s ease;
+}
+
+.vx-service-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(174,146,232,.8),
+    rgba(174,146,232,.08),
+    transparent
+  );
+  opacity: .55;
+}
+
+.vx-service-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(174,146,232,.38);
+  box-shadow: 0 20px 38px -30px rgba(0,0,0,.95);
+}
+
+.vx-service-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vx-service-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(190,180,210,.2);
+  border-radius: 12px;
+  color: #c6b1f3;
+  background: #302a3b;
+}
+
+.vx-service-index {
+  color: #716a80;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.vx-service-count {
+  padding: 5px 8px;
+  border: 1px solid rgba(190,180,210,.15);
+  border-radius: 6px;
+  background: rgba(10,9,15,.3);
+  color: #aaa3b8;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.vx-service-description {
+  min-height: 4.4em;
+}
+
+.vx-service-includes {
+  padding-top: 14px;
+  border-top: 1px solid rgba(190,180,210,.12);
+}
+
+.vx-service-includes-label {
+  color: #aaa3b8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .075em;
+}
+
+.vx-service-product {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  color: #d5d0df;
+  font-size: 12px;
+  transition: .18s ease;
+}
+
+.vx-service-product:hover {
+  color: white;
+  background: rgba(255,255,255,.045);
+}
+
+.vx-service-check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 5px;
+  color: #c5aff0;
+  background: rgba(145,111,207,.15);
+}
+
+.vx-service-card-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 15px;
+  border-top: 1px solid rgba(190,180,210,.12);
+}
+
+.vx-service-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 39px;
+  padding: 0 13px;
+  border: 1px solid rgba(174,146,232,.34);
+  border-radius: 8px;
+  background: rgba(132,98,194,.1);
+  color: #eee9f7;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: .18s ease;
+}
+
+.vx-service-action:hover {
+  border-color: rgba(174,146,232,.7);
+  background: rgba(132,98,194,.2);
+}
+
+/* =========================================
+   VEXSTAR - FINAL CTA
+========================================= */
+
+.vx-final-cta {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1.2fr) minmax(300px,.8fr);
+  gap: clamp(24px,4vw,56px);
+  align-items: center;
+  overflow: hidden;
+  padding: clamp(26px,4vw,46px);
+  border: 1px solid rgba(190,180,210,.19);
+  border-radius: 18px;
+  background: #1d1a26;
+  box-shadow: 0 20px 50px -42px rgba(0,0,0,.95);
+}
+
+.vx-final-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #9472ce;
+}
+
+.vx-final-cta-main {
+  position: relative;
+  z-index: 1;
+}
+
+.vx-final-cta-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #c1a8ec;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+
+.vx-final-cta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a88bdf;
+}
+
+.vx-final-cta h2 {
+  max-width: 620px;
+  margin-top: 15px;
+  color: white;
+  font-size: clamp(25px,3vw,36px);
+  font-weight: 750;
+  line-height: 1.14;
+  letter-spacing: -.04em;
+}
+
+.vx-final-cta-main > p {
+  max-width: 570px;
+  margin-top: 13px;
+  color: #b7b0c4;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.vx-final-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.vx-final-cta-actions > a {
+  min-height: 44px;
+  border-radius: 9px;
+}
+
+.vx-final-cta-side {
+  position: relative;
+  padding: 19px;
+  border: 1px solid rgba(190,180,210,.14);
+  border-radius: 13px;
+  background: rgba(12,10,17,.32);
+}
+
+.vx-final-cta-side-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(190,180,210,.12);
+  color: #e6e0ef;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vx-final-cta-side-heading svg {
+  color: #bda3ed;
+}
+
+.vx-final-cta-step {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-top: 15px;
+}
+
+.vx-final-cta-step-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(190,180,210,.14);
+  border-radius: 9px;
+  color: #c3aceb;
+  background: #2b2635;
+}
+
+.vx-final-cta-step strong,
+.vx-final-cta-step small {
+  display: block;
+}
+
+.vx-final-cta-step strong {
+  color: #eeeaf4;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.vx-final-cta-step small {
+  margin-top: 3px;
+  color: #9f98ad;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Responsive */
+
+@media (max-width: 767px) {
+  .vx-services-heading {
+    align-items: flex-start;
+    padding-bottom: 16px;
+  }
+
+  .vx-category-grid {
+    gap: 13px !important;
+  }
+
+  .vx-service-card {
+    min-height: 0;
+    padding: 19px 18px 16px;
+  }
+
+  .vx-service-description {
+    min-height: 0;
+  }
+
+  .vx-final-cta {
+    grid-template-columns: minmax(0,1fr);
+    gap: 22px;
+    padding: 25px 21px;
+    border-radius: 15px;
+  }
+
+  .vx-final-cta h2 {
+    font-size: 27px;
+  }
+
+  .vx-final-cta-actions {
+    flex-direction: column;
+  }
+
+  .vx-final-cta-actions > a {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .vx-final-cta-side {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-service-card,
+  .vx-service-product,
+  .vx-service-action {
+    transition: none;
+  }
+
+  .vx-service-card:hover {
+    transform: none;
+  }
+}
