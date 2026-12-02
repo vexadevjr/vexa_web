@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, Layers } from 'lucide-react'
 import useProducts from '../hooks/useProducts.js'
 import { useSite } from '../context/SiteContext.jsx'
 import { iconFor } from '../lib/categories.js'
@@ -14,9 +14,20 @@ export default function CategoryShowcase() {
 
   return (
     <section id="services">
-      <span className="text-xs font-medium uppercase tracking-[0.14em] text-zinc-500">Hizmetlerimiz</span>
-      <h2 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">İhtiyacınıza uygun hizmeti seçin</h2>
-      <p className="mt-1.5 max-w-xl text-[14px] leading-relaxed text-zinc-400">Her kategoride hazır paketler, net fiyat ve belirli teslim süresi. Özel bir istek için yazılı teklif de alabilirsiniz.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-zinc-500">Hizmetlerimiz</span>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl">İhtiyacınıza uygun çözümü keşfedin</h2>
+          <p className="mt-1.5 max-w-xl text-[14px] leading-relaxed text-zinc-400">Dijital projeleriniz için hazır paketler ve ihtiyacınıza göre şekillenen profesyonel çözümler.</p>
+        </div>
+        <div className="flex items-center gap-3 rounded-lg border border-white/[0.08] bg-[#111114] px-4 py-2.5">
+          <Layers className="h-4 w-4 text-zinc-500" />
+          <div>
+            <div className="text-[13px] font-medium text-zinc-50">{categories.length} hizmet kategorisi</div>
+            <div className="text-[12px] text-zinc-500">Size uygun olanı seçin</div>
+          </div>
+        </div>
+      </div>
 
       <div className="mt-6 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2">
         {categories.map((c, i) => {
@@ -39,6 +50,8 @@ export default function CategoryShowcase() {
 
               <div className="mt-4 flex-1 border-t border-white/[0.06] pt-4">
                 {list.length > 0 ? (
+                  <>
+                  <div className="mb-2 px-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-500">Kategoride öne çıkanlar</div>
                   <ul className="space-y-1">
                     {list.slice(0, 3).map((p) => (
                       <li key={p.slug}>
@@ -49,6 +62,7 @@ export default function CategoryShowcase() {
                       </li>
                     ))}
                   </ul>
+                  </>
                 ) : (
                   <div className="text-[13px] text-zinc-400">Size özel çözümler için teklif alın.</div>
                 )}
