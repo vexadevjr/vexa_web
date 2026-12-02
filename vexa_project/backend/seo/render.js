@@ -19,10 +19,11 @@ const trim = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 // ---- data (config defaults + admin edits + products), cached for 60 seconds ----
 let dataCache = { at: 0, value: null }
 async function getData() {
-  if (dataCache.value && Date.now() - dataCache.at < 60000) return dataCache.value
+  if (dataCache.value && Date.now() - dataCache.at < 15000) return dataCache.value
   const cfg = await loadSiteConfig()
   const content = {}
-  if (isConnected()) {
+  const dbReady = isConnected()
+  if (dbReady) {
     try {
       const rows = await Setting.find({ key: { $regex: '^content:' } }).lean()
       for (const r of rows) content[r.key.slice(8)] = r.value
@@ -41,9 +42,12 @@ async function getData() {
     routes: (cfg.routes) || {},
     categories: content.categories || cfg.categories || [],
   }
-  dataCache = { at: Date.now(), value }
+  if (dbReady && products.length > 0) {
+    dataCache = { at: Date.now(), value }
+  }
   return value
 }
+
 
 const hasTerms = (p) => !Array.isArray(p.terms) || p.terms.length > 0
 const priceText = (p) => (p.price == null ? 'Teklif alın' : `${p.priceFrom ? 'Başlangıç ' : ''}${Number(p.price).toLocaleString('tr-TR')} ₺${hasTerms(p) ? ' / ay' : ''}`)
