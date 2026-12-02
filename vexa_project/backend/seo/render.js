@@ -19,7 +19,7 @@ const trim = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 // ---- data (config defaults + admin edits + products), cached for 60 seconds ----
 let dataCache = { at: 0, value: null }
 async function getData() {
-  if (dataCache.value && Date.now() - dataCache.at < 15000) return dataCache.value
+  if (dataCache.value && Date.now() - dataCache.at < 10000) return dataCache.value
   const cfg = await loadSiteConfig()
   const content = {}
   const dbReady = isConnected()
@@ -47,6 +47,7 @@ async function getData() {
   }
   return value
 }
+
 
 
 const hasTerms = (p) => !Array.isArray(p.terms) || p.terms.length > 0
