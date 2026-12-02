@@ -240,8 +240,8 @@ function cleanPath(p) {
 async function renderPage(template, rawPath) {
   const path = cleanPath(rawPath)
   const d = await getData()
-  const pm = path.match(/^\/urunler\/([a-z0-9-]+)$/)
-  const prod = pm ? d.products.find((x) => x.slug === pm[1]) : null
+  const pm = path.match(/^\/urunler\/([a-zA-Z0-9_-]+)$/)
+  const prod = pm ? d.products.find((x) => String(x.slug).toLowerCase() === pm[1].toLowerCase()) : null
   const cat = d.categories.find((c) => c.path === path)
   const known = prod ? productPage(d, prod) : cat ? categoryPage(d, cat) : d.seo.pages[path]
   const noindex = NOINDEX_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))
