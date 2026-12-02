@@ -190,7 +190,8 @@ function snapshot(d, path, page) {
 // ---- head ----
 function head(d, path, page, indexable) {
   const url = `${SITE}${path === '/' ? '/' : path}`
-  const img = abs(page.image || d.seo.image || '/og-image.jpg')
+  const candidate = page.image && !String(page.image).startsWith('data:') ? page.image : null
+  const img = abs(candidate || d.seo.image || '/og-image.jpg')
   const imgType = /\.(png)$/i.test(img) ? 'image/png' : 'image/jpeg'
   const title = esc(page.title)
   const desc = esc(trim(page.description, 200))
