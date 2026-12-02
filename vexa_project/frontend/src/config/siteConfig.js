@@ -86,27 +86,24 @@ export const siteConfig = {
     },
   },
 
-  brand: {
+   brand: {
     name: 'Vexstar Development',
     colors: {
-      bg: '#09090b',          // Saf kurumsal karbon siyahı (morluk sıfır)
-      bgEnd: '#0c0c0f',       // Çok hafif derinlik veren alt zemin
-      surface: '#111115',     // Sol menü ve iç kutular için nötr koyu grafit
-      card: '#18181d',        // Ana hero ve ürün kartları (nötr antrasit, mor değil)
-      line: '#27272f',        // Mor yerine sade, keskin kurumsal gri çerçeve çizgileri
-      accent: '#6d4aff',      // Sadece butonlarda ve aktif sekmede logo uyumlu ağırbaşlı indigo-mor
-      accentHover: '#5a38e6', // Buton üzerine gelindiğindeki koyu ton
+      bg: '#090b12',          // Çok derin gece safiri (soluk gri değil, zengin koyu zemin)
+      bgEnd: '#0d111d',       // Alt kısma doğru pürüzsüz gece mavisi geçişi
+      surface: '#111625',     // Sol menü ve iç paneller (soğuk, şık gece laciverti)
+      card: '#161c30',        // Ana hero ve ürün kartları (cam efektini en iyi gösteren derin safir tonu)
+      line: '#252e4a',        // Pürüzsüz, parlamayan asil lacivert-çelik çerçeve çizgileri
+      accent: '#7c52f0',      // Logondaki V harfiyle birebir uyumlu kraliyet moru
+      accentHover: '#683ce0', // Buton hover rengi
       accentSoft: '#ede9fe',  // Açık vurgu yüzeyi
-      accentText: '#a78bfa',  // Küçük etiketlerde yumuşak lavanta
-      muted: '#a1a1aa',       // Mor alt tonu olmayan, net okunan kurumsal gümüş gri yazı
+      accentText: '#b8a4ff',  // Koyu safir zemin üzerinde kristal gibi parlayan lavanta metin
+      muted: '#9ea8c2',       // Soğuk mavi-gümüş alt tonlu, asla soluk durmayan okunaklı gri-mavi yazı
     },
   },
-
-
-
   // PLACEHOLDER contact details
   contact: {
-    email: 'destek@vexstardevelopment.com',
+    email: 'info@vexstar.com.tr',
     discord: 'Vexstar Development Discord sunucusu',
     hours: 'Destek kanalı 7/24 açıktır. Sipariş ve teklif yanıtları 09:00 – 24:00 arası verilir.',
     location: 'Türkiye',
