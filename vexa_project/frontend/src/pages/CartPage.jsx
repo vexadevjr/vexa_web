@@ -42,14 +42,20 @@ export default function CartPage() {
         <Link to="/" className="hover:text-white">Ana Sayfa</Link><span>/</span><span className="text-zinc-200">Sepetim</span>
       </div>
 
-      <header className="vx-shop-heading">
+        <header className="vx-shop-heading">
         <div>
           <span className="vx-shop-eyebrow">ALIŞVERİŞ SEPETİ</span>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-[36px]">Sepetiniz</h1>
-          <p className="mt-2 text-sm text-vx-muted">Seçtiğiniz hizmetleri kontrol edin, ardından güvenli sipariş adımına geçin.</p>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-[32px]">Sepetinizdeki Hizmetler</h1>
+          <p className="mt-1.5 max-w-xl text-[13.5px] leading-relaxed text-vx-muted">
+            Abonelik sürelerini ve paket detaylarını kontrol edin, ardından tek adımda siparişinizi oluşturun.
+          </p>
         </div>
-        <div className="vx-cart-count"><ShoppingBag size={17}/><span>{cart.length} hizmet</span></div>
+        <div className="vx-cart-count">
+          <ShoppingBag size={18} />
+          <span>{cart.length > 0 ? `${cart.length} Hizmet Seçili` : 'Sepet Boş'}</span>
+        </div>
       </header>
+
 
       {rows.length === 0 ? (
         <section className="vx-empty-cart">
