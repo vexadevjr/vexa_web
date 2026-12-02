@@ -52,7 +52,7 @@ function TrustStats() {
 function PackagePanel({ items, routes }) {
   if (!items.length) {
     return (
-      <div className="flex h-full flex-col justify-center rounded-2xl border border-vx-line bg-vx-surface/70 p-6">
+        <div className="vx-popular-panel flex flex-col overflow-hidden rounded-2xl border border-vx-line bg-vx-surface">
         <ShieldCheck className="h-8 w-8 text-vx-accent-text" strokeWidth={1.6} />
         <h2 className="mt-4 text-[17px] font-bold text-white">İhtiyacınıza özel çözüm</h2>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-vx-muted">Kapsamı birlikte belirleyelim, size yazılı fiyat ve teslim süresi iletelim.</p>
@@ -101,10 +101,7 @@ export default function Hero() {
   const shown = picks.length ? picks : products.slice(0, 3)
 
   return (
-    <section id="home" className="relative overflow-hidden rounded-[28px] border border-white/10 bg-vx-card shadow-[0_40px_90px_-50px_rgba(0,0,0,0.95)]">
-      <div aria-hidden="true" className="vx-section-glow" />
-      <div aria-hidden="true" className="vx-section-grid" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+      <section id="home" className="relative overflow-hidden rounded-[20px] border border-vx-line bg-vx-card">
       <div className="relative vx-hero-layout relative grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,.92fr)] lg:gap-10 xl:px-12 xl:py-12">
         <div className="flex flex-col justify-center">
           <span className="vx-eyebrow !mb-0">Vexstar Development</span>
