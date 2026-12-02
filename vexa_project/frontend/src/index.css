@@ -1472,3 +1472,75 @@ section[class*="from-vx-accent/25"] p { color: var(--s-text); line-height: 1.6; 
 @media (min-width: 640px) {
   section[class*="from-vx-accent/25"] { padding: 48px 40px !important; }
 }
+/* ═════════ Sade modernleştirme: parıltı, nokta ızgara ve gradyan süslerini kaldırır; tema renkleri aynı ═════════ */
+body {
+  background-image: linear-gradient(180deg, rgb(var(--vx-bg)) 0%, rgb(var(--vx-bg-end)) 100%);
+  background-attachment: fixed;
+  font-size: 15px;
+  font-feature-settings: 'cv11', 'ss01';
+}
+body::before { opacity: 0; }
+.vx-section-glow, .vx-section-grid { display: none; }
+
+/* tipografi: daha sıkı, daha az "ağır" başlıklar */
+h1, h2, h3 { letter-spacing: -0.022em; font-weight: 700; }
+#home h1, .vx-hero-title { font-weight: 700 !important; letter-spacing: -0.035em !important; }
+.vx-eyebrow { font-size: 11.5px; letter-spacing: 0.12em; color: rgb(var(--vx-accent-text)); }
+.vx-eyebrow::before { display: none; }
+
+/* köşeler: daha kontrollü yarıçap */
+.rounded-2xl { border-radius: 14px; }
+.rounded-3xl { border-radius: 18px; }
+.rounded-\[28px\] { border-radius: 20px; }
+#home { border-radius: 20px !important; box-shadow: none !important; border-color: rgb(var(--vx-line)) !important; background: rgb(var(--vx-card)) !important; }
+
+/* kartlar: düz yüzey, ince çizgi, hover'da yalnızca çerçeve rengi */
+[class~="bg-vx-card"] { background-image: none; box-shadow: none; }
+article[class~="bg-vx-card"]:hover, figure[class~="bg-vx-card"]:hover {
+  transform: none;
+  border-color: rgba(191, 170, 255, 0.45);
+  box-shadow: none;
+}
+.vx-category-card, .vx-product-card, .vx-assurance, #home .vx-popular-panel {
+  background: rgb(var(--vx-card)) !important;
+  border-color: rgb(var(--vx-line)) !important;
+  box-shadow: none !important;
+}
+.vx-category-card::before { display: none; }
+.vx-category-card:hover, .vx-product-card:hover {
+  transform: none !important;
+  border-color: rgba(191, 170, 255, 0.45) !important;
+  box-shadow: none !important;
+}
+.vx-category-card-head > span:first-child { background: rgb(var(--vx-surface)) !important; }
+.vx-popular-panel { backdrop-filter: none !important; }
+.vx-assurance > span:first-child { background: rgb(var(--vx-surface)) !important; }
+
+/* düğmeler: düz marka rengi, parıltısız */
+[class*="from-violet-"], [class*="from-violet-"]:hover {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+[class*="from-violet-"] { background-color: rgb(var(--vx-accent)) !important; }
+[class*="from-violet-"]:hover { background-color: rgb(var(--vx-accent-hover)) !important; }
+
+/* panel / üst bar / alt bar: gradyan yok */
+aside, header, footer { background-image: none; }
+header { box-shadow: none; border-color: rgb(var(--vx-line)); }
+
+/* arama kutusu */
+.vx-search-field, .vx-search-field.is-open, .vx-search-field:focus-within {
+  background: rgb(var(--vx-surface)) !important;
+  box-shadow: none !important;
+}
+.vx-search-field:focus-within, .vx-search-field.is-open { border-color: rgb(var(--vx-accent-text)) !important; }
+.vx-search-results { backdrop-filter: none; background: rgb(var(--vx-surface)) !important; box-shadow: 0 16px 40px -20px rgba(0,0,0,.8); }
+.vx-search-icon { background: transparent; border-color: transparent; }
+
+/* odak halkası: parıltı yerine net çizgi */
+input:focus, textarea:focus, select:focus { box-shadow: none !important; border-color: rgb(var(--vx-accent-text)) !important; }
+
+/* giriş penceresi */
+.auth-modal { box-shadow: 0 24px 60px -30px rgba(0,0,0,.9) !important; background: rgb(var(--vx-surface)) !important; }
+.auth-brand-panel { background: rgb(var(--vx-card)); }
+.auth-brand-orbit, .auth-brand-grid { display: none; }
