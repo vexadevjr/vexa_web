@@ -2,18 +2,18 @@ import { siteConfig } from '../config/siteConfig.js'
 
 const kebab = (s) => s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())
 
-// Logo-aligned violet palette (lighter than the legacy dark theme); overrides siteConfig.brand.colors.
+// Corporate navy-slate palette with the logo violet as the single accent; overrides siteConfig.brand.colors.
 const PALETTE = {
-  bg: '#262040',
-  bgEnd: '#2d2650',
-  surface: '#30285a',
-  card: '#3a3166',
-  line: '#554b8c',
-  accent: '#8b5cf6',
-  accentHover: '#7c3aed',
-  accentSoft: '#ede9fe',
-  accentText: '#c4b5fd',
-  muted: '#d6d0ee',
+  bg: '#181e30',
+  bgEnd: '#1d2438',
+  surface: '#222a42',
+  card: '#2a3350',
+  line: '#3d4869',
+  accent: '#7c5ae8',
+  accentHover: '#6b48d6',
+  accentSoft: '#e3defb',
+  accentText: '#a99cf2',
+  muted: '#b4bdd3',
 }
 
 function hexToTriplet(hex) {
