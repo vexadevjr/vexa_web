@@ -1,76 +1,80 @@
-/* Vexstar yüzey katmanı: düz yüzeyler, 1px net çizgiler, dinamik marka değişkenleri.
-   index.css ve theme.css'ten SONRA yüklenir; renkleri siteConfig.js / brand.js üzerinden alır. */
+/* Vexstar yüzey katmanı: camsı (glassmorphism) derinlik + nötr kurumsal palet.
+   Renkleri siteConfig.js / brand.js üzerinden dinamik olarak alır. */
 
 body {
-  background: rgb(var(--vx-bg)) !important;
-  background-image: none !important;
+  background:
+    radial-gradient(900px 500px at 8% -10%, rgb(var(--vx-accent) / 0.12), transparent 65%),
+    radial-gradient(800px 480px at 95% 15%, rgb(var(--vx-accent-hover) / 0.08), transparent 60%),
+    linear-gradient(180deg, rgb(var(--vx-bg)), rgb(var(--vx-bg-end))) fixed !important;
   font-variant-numeric: normal;
 }
 body::before { display: none !important; }
 ::selection { background: rgb(var(--vx-accent) / 0.45); }
 ::-webkit-scrollbar-thumb { background: rgb(var(--vx-line)); }
 .tabular-nums { font-variant-numeric: tabular-nums; }
-.rounded-2xl { border-radius: 12px; }
-.rounded-3xl { border-radius: 16px; }
+.rounded-2xl { border-radius: 14px; }
+.rounded-3xl { border-radius: 18px; }
 
-/* kartlar: düz zemin + 1px çizgi, parıltı yok */
+/* kartlar: camsı yüzey + ince ışık çizgisi */
 [class~="bg-vx-card"] {
-  background-color: rgb(var(--vx-card)) !important;
-  background-image: none !important;
-  box-shadow: none !important;
+  background-color: rgb(var(--vx-card) / 0.68) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 60%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+  backdrop-filter: blur(16px) saturate(135%) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -24px rgba(0, 0, 0, 0.85) !important;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s, box-shadow 0.3s !important;
 }
 article[class~="bg-vx-card"]:hover,
-figure[class~="bg-vx-card"]:hover {
-  transform: none;
-  box-shadow: none !important;
-  border-color: rgb(var(--vx-accent) / 0.5) !important;
+figure[class~="bg-vx-card"]:hover,
+.vx-product-card:hover {
+  transform: translateY(-3px) !important;
+  border-color: rgb(var(--vx-accent-text) / 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 24px 48px -24px rgba(0, 0, 0, 0.9), 0 0 0 1px rgb(var(--vx-accent) / 0.2) !important;
 }
 .vx-product-card {
-  border-radius: 12px !important;
-  background: rgb(var(--vx-card)) !important;
-  border-color: rgb(var(--vx-line)) !important;
-  box-shadow: none !important;
-}
-.vx-product-card:hover {
-  transform: none !important;
-  border-color: rgb(var(--vx-accent) / 0.55) !important;
-  box-shadow: none !important;
+  border-radius: 14px !important;
+  background-color: rgb(var(--vx-card) / 0.68) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+  backdrop-filter: blur(16px) saturate(135%) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* yan menü ve üst çubuk */
+/* yan menü ve üst çubuk (Navbar) camsı efekt */
 aside {
-  background: rgb(var(--vx-surface)) !important;
+  background-color: rgb(var(--vx-surface) / 0.75) !important;
   background-image: none !important;
-  backdrop-filter: none !important;
-  border-color: rgb(var(--vx-line)) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
-header.fixed {
-  background: rgb(var(--vx-bg) / 0.96) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  box-shadow: none !important;
-  border-color: rgb(var(--vx-line)) !important;
+header.fixed, header {
+  background-color: rgb(var(--vx-bg) / 0.65) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 8px 30px -18px rgba(0, 0, 0, 0.8) !important;
 }
 footer {
-  background: rgb(var(--vx-surface)) !important;
-  background-image: none !important;
-  border-color: rgb(var(--vx-line)) !important;
+  background-color: rgb(var(--vx-surface) / 0.68) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px;
 }
 
-/* düğmeler: düz vurgu rengi */
+/* düğmeler: modern gradyan ve hafif parlama */
 [class*="from-violet-"],
 [class*="from-[#"] {
-  background-image: none !important;
-  background-color: rgb(var(--vx-accent)) !important;
-  box-shadow: none !important;
+  background-image: linear-gradient(135deg, rgb(var(--vx-accent)), rgb(var(--vx-accent-hover))) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px -12px rgb(var(--vx-accent) / 0.75) !important;
 }
 [class*="from-violet-"]:hover,
 [class*="from-[#"]:hover {
-  background-color: rgb(var(--vx-accent-hover)) !important;
-  transform: none !important;
+  filter: brightness(1.08);
+  transform: translateY(-1px) !important;
 }
-.shimmer-line { display: none !important; }
 
 /* başlıklar ve küçük etiketler */
 h1, h2, h3 { letter-spacing: -0.02em; }
@@ -81,69 +85,71 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   margin-bottom: 10px;
 }
 .vx-eyebrow::before { display: none; }
-
-/* hero */
+/* hero: camsı derinlik + nötr zemin */
 #home {
-  background: rgb(var(--vx-card)) !important;
-  background-image: none !important;
-  border: 1px solid rgb(var(--vx-line)) !important;
-  border-radius: 16px !important;
-  box-shadow: none !important;
+  background: linear-gradient(135deg, rgb(var(--vx-card) / 0.75), rgb(var(--vx-surface) / 0.65)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+  backdrop-filter: blur(18px) saturate(135%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px -30px rgba(0, 0, 0, 0.9) !important;
 }
-#home .vx-section-glow,
-#home .vx-section-grid { display: none !important; }
-#home > div[aria-hidden="true"] { display: none !important; }
 #home .vx-popular-panel {
-  background: rgb(var(--vx-surface)) !important;
-  backdrop-filter: none !important;
-  border: 1px solid rgb(var(--vx-line)) !important;
-  box-shadow: none !important;
+  background-color: rgb(var(--vx-surface) / 0.65) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 #home .vx-assurance {
-  background: rgb(var(--vx-surface)) !important;
-  border-color: rgb(var(--vx-line)) !important;
+  background-color: rgb(var(--vx-surface) / 0.6) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 #home > div:last-child {
-  background: rgb(var(--vx-surface)) !important;
-  border-color: rgb(var(--vx-line)) !important;
+  background-color: rgb(var(--vx-surface) / 0.55) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 #home h1 .text-vx-accent-text { color: rgb(var(--vx-accent-text)); }
 
-/* arama */
+/* arama kutusu: camsı görünüm */
 .vx-search-field {
-  background: rgb(var(--vx-card)) !important;
-  background-image: none !important;
-  border-color: rgb(var(--vx-line)) !important;
-  box-shadow: none !important;
+  background-color: rgb(var(--vx-surface) / 0.65) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 .vx-search-field:hover {
-  border-color: rgb(var(--vx-accent-text) / 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
 }
 .vx-search-field.is-open,
 .vx-search-field:focus-within {
-  background: rgb(var(--vx-card)) !important;
+  background-color: rgb(var(--vx-card) / 0.85) !important;
   border-color: rgb(var(--vx-accent)) !important;
   box-shadow: 0 0 0 3px rgb(var(--vx-accent) / 0.2) !important;
 }
 .vx-search-icon {
-  background: rgb(var(--vx-surface));
-  border: 1px solid rgb(var(--vx-line));
+  background: rgb(var(--vx-accent) / 0.15);
+  border: 1px solid rgb(var(--vx-accent) / 0.25);
   color: rgb(var(--vx-accent-text));
 }
 .vx-search-hint {
-  background: transparent;
-  border-color: rgb(var(--vx-line));
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.1);
   color: rgb(var(--vx-muted));
 }
 .vx-search-results {
-  background: rgb(var(--vx-card)) !important;
-  backdrop-filter: none !important;
-  border-color: rgb(var(--vx-line)) !important;
-  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8) !important;
+  background-color: rgb(var(--vx-card) / 0.95) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.9) !important;
 }
-.vx-search-result:hover { background: rgb(var(--vx-surface)); }
+.vx-search-result:hover { background: rgb(var(--vx-accent) / 0.14); }
 
-/* ───── Hizmetlerimiz: tek çerçeve, satır düzeni ───── */
+/* ───── Hizmetlerimiz: camsı çerçeve ve satır düzeni ───── */
 .vx-svc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .vx-svc-quote {
   display: inline-flex;
@@ -151,27 +157,33 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   gap: 8px;
   height: 40px;
   padding: 0 16px;
-  border: 1px solid rgb(var(--vx-line));
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgb(var(--vx-surface) / 0.6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   font-size: 13.5px;
   font-weight: 600;
   color: #fff;
-  transition: border-color .15s, background-color .15s;
+  transition: border-color .2s, background-color .2s;
 }
 .vx-svc-quote:hover {
   border-color: rgb(var(--vx-accent));
-  background: rgb(var(--vx-accent) / 0.1);
+  background: rgb(var(--vx-accent) / 0.12);
 }
 .vx-svc-list {
   margin-top: 24px;
-  border: 1px solid rgb(var(--vx-line));
-  border-radius: 14px;
-  background: rgb(var(--vx-card));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background-color: rgb(var(--vx-card) / 0.65);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 20px 45px -26px rgba(0, 0, 0, 0.85);
   overflow: hidden;
 }
-.vx-svc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 240px; gap: 0 24px; align-items: start; padding: 26px 28px; transition: background-color .15s; }
-.vx-svc-row + .vx-svc-row { border-top: 1px solid rgb(var(--vx-line)); }
-.vx-svc-row:hover { background: rgb(var(--vx-surface)); }
+.vx-svc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 240px; gap: 0 24px; align-items: start; padding: 26px 28px; transition: background-color .2s; }
+.vx-svc-row + .vx-svc-row { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.vx-svc-row:hover { background: rgba(255, 255, 255, 0.025); }
 .vx-svc-index { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: rgb(var(--vx-muted)); font-variant-numeric: tabular-nums; padding-top: 10px; }
 .vx-svc-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .vx-svc-icon {
@@ -179,16 +191,16 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: rgb(var(--vx-surface));
-  border: 1px solid rgb(var(--vx-line));
+  border-radius: 9px;
+  background: rgb(var(--vx-accent) / 0.14);
+  border: 1px solid rgb(var(--vx-accent) / 0.25);
   color: rgb(var(--vx-accent-text));
 }
 .vx-svc-count {
   font-size: 12px;
   color: rgb(var(--vx-muted));
   padding: 2px 8px;
-  border: 1px solid rgb(var(--vx-line));
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
 }
 .vx-svc-desc { margin-top: 10px; max-width: 62ch; font-size: 14px; line-height: 1.7; color: rgb(var(--vx-muted)); }
@@ -198,14 +210,14 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   align-items: center;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid rgb(var(--vx-line));
-  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 7px;
   font-size: 13px;
   color: #e4e4e7;
-  background: rgb(var(--vx-surface));
-  transition: border-color .15s, color .15s;
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color .2s, color .2s, background-color .2s;
 }
-.vx-svc-chip:hover { border-color: rgb(var(--vx-accent)); color: #fff; }
+.vx-svc-chip:hover { border-color: rgb(var(--vx-accent)); background: rgb(var(--vx-accent) / 0.1); color: #fff; }
 .vx-svc-chip-more { color: rgb(var(--vx-muted)); }
 .vx-svc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; text-align: right; }
 .vx-svc-from { font-size: 12px; color: rgb(var(--vx-muted)); }
@@ -219,14 +231,15 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   height: 40px;
   min-width: 128px;
   padding: 0 16px;
-  border-radius: 8px;
-  background: rgb(var(--vx-accent));
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgb(var(--vx-accent)), rgb(var(--vx-accent-hover)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgb(var(--vx-accent) / 0.7);
   color: #fff;
   font-size: 13.5px;
   font-weight: 600;
-  transition: background-color .15s;
+  transition: filter .2s, transform .2s;
 }
-.vx-svc-go:hover { background: rgb(var(--vx-accent-hover)); }
+.vx-svc-go:hover { filter: brightness(1.08); transform: translateY(-1px); }
 @media (max-width: 900px) {
   .vx-svc-row { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px 18px; }
   .vx-svc-index { display: none; }
