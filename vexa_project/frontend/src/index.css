@@ -1447,3 +1447,15 @@ p, li, dd, blockquote, .vx-hero-description, .vx-category-description {
   .vx-hero-stat-cell { padding: 12px 14px !important; }
   .vx-category-card { padding: 20px !important; }
 }
+/* ürün kartı: "En Çok Tercih Edilen" kartı vurgulu sınırını korusun (v3 sınır kuralı ezmesin) */
+.vx-product-card[class*="border-vx-accent/60"] { border-color: rgba(139, 92, 246, 0.6) !important; }
+.vx-product-card[class*="border-vx-accent/60"]:hover { border-color: rgba(139, 92, 246, 0.8) !important; }
+
+/* kapak görseli kapsayıcısı: oranlı, ortalı, taşan kısım kırpılır */
+.vx-product-card .aspect-\[16\/10\] { overflow: hidden; }
+.vx-product-card .aspect-\[16\/10\] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
