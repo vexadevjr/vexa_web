@@ -89,16 +89,16 @@ export const siteConfig = {
   brand: {
     name: 'Vexstar Development',
     colors: {
-      bg: '#090b12',          // Çok derin gece safiri (soluk gri değil, zengin koyu zemin)
-      bgEnd: '#0d111d',       // Alt kısma doğru pürüzsüz gece mavisi geçişi
-      surface: '#111625',     // Sol menü ve iç paneller (soğuk, şık gece laciverti)
-      card: '#161c30',        // Ana hero ve ürün kartları (cam efektini en iyi gösteren derin safir tonu)
-      line: '#252e4a',        // Pürüzsüz, parlamayan asil lacivert-çelik çerçeve çizgileri
-      accent: '#7c52f0',      // Logondaki V harfiyle birebir uyumlu kraliyet moru
-      accentHover: '#683ce0', // Buton hover rengi
-      accentSoft: '#ede9fe',  // Açık vurgu yüzeyi
-      accentText: '#b8a4ff',  // Koyu safir zemin üzerinde kristal gibi parlayan lavanta metin
-      muted: '#9ea8c2',       // Soğuk mavi-gümüş alt tonlu, asla soluk durmayan okunaklı gri-mavi yazı
+      bg: '#0b0a10',          // Orijinal #0e0d14'ün daha derin ve göz yormayan hali
+      bgEnd: '#0f0e17',       // Pürüzsüz alt zemin geçişi
+      surface: '#14131e',     // Sol menü ve iç paneller (aşırı morluk alınmış kadife koyu)
+      card: '#1a1826',        // Kartlar (yazıları ve ürünleri öne çıkaran dengeli ton)
+      line: '#2c283e',        // Yumuşatılmış, keskinliği azaltılmış çerçeve çizgileri
+      accent: '#7c52f0',      // Orijinal imza Vexstar moru (aynı kaldı)
+      accentHover: '#6a3fe0', // Orijinal hover moru (aynı kaldı)
+      accentSoft: '#ede7ff',  // Açık vurgu yüzeyi
+      accentText: '#c4b2ff',  // Daha okunaklı, parlak lavanta metin
+      muted: '#b4aec4',       // İkincil yazıların kontrastı iyileştirildi
     },
   },
 
@@ -124,7 +124,7 @@ export const siteConfig = {
   // Client-side routes
   routes: {
     home: '/',
-    bots: '/discord-hizmetleri',
+    bots: '/discord-paketleri',
     web: '/web-gelistirme',
     portfolio: '/portfoy',
     contact: '/iletisim',
@@ -152,10 +152,8 @@ export const siteConfig = {
 
   // Cards on the home page
   serviceCards: [
-    { title: 'Discord Hizmetleri', icon: 'discord', to: '/discord-hizmetleri', desc: 'Sunucunuz için gelişmiş, güvenli ve özelleştirilebilir botlar.' },
+    { title: 'Discord Paketleri', icon: 'discord', to: '/discord-paketleri', desc: 'Sunucunuz için gelişmiş, güvenli ve özelleştirilebilir botlar.' },
     { title: 'Web Geliştirme', icon: 'code', to: '/web-gelistirme', desc: 'Modern ve performanslı web siteleri ile projelerinizi büyütün.' },
-    { title: 'Sunucu Çözümleri', icon: 'server', to: '/iletisim?konu=Sunucu%20Çözümleri', desc: 'Sunucu, hosting ve altyapı desteği ile kesintisiz hizmet.' },
-    { title: 'Özel Yazılım', icon: 'settings', to: '/iletisim?konu=Özel%20Yazılım', desc: 'İhtiyacınıza özel yazılım çözümleri geliştiriyoruz.' },
   ],
 
   botCategories: ['Moderasyon', 'Müzik', 'Ekonomi', 'Kayıt'],
