@@ -1346,3 +1346,102 @@ aside {
   backdrop-filter: blur(20px) !important;
   border-color: rgba(191, 170, 255, 0.25) !important;
 }
+/* ═════════ Modern Architectural Glass (Anti-AI Template Layer) ═════════ */
+
+/* 1. Arka plan: Abartılı neon spotlar yerine çok derin, sakin, pürüzsüz zemin */
+body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(124, 82, 240, 0.11), transparent 65%),
+    linear-gradient(180deg, #0b0a10 0%, #0f0e16 100%) fixed !important;
+}
+
+/* 2. Üst Navbar ve Yan Menü: Yüksek bulanıklıklı gerçek buzlu cam + ince alt sınır */
+header, header.fixed {
+  background-color: rgba(11, 10, 16, 0.65) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.7) !important;
+}
+
+aside {
+  background-color: rgba(16, 15, 24, 0.72) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 3. Üstteki Turuncu/Pembe Duyuru Bandını Sakin, Şık Cam Şeride Çevir */
+header [class*="from-amber-"],
+header [class*="from-orange-"],
+header [class*="bg-gradient-to-r"] {
+  background: rgba(255, 255, 255, 0.04) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  color: #e4e4e7 !important;
+}
+
+/* 4. Hero Kutusu ve Tüm Kartlar: Fiziksel cam kalınlığı (üstte 1px ışık kırılması) */
+#home,
+[class~="bg-vx-card"],
+.vx-category-card,
+.vx-product-card,
+.vx-cart-item,
+.vx-cart-summary,
+.product-detail-buybox {
+  background-color: rgba(24, 22, 35, 0.58) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 20px 45px -25px rgba(0, 0, 0, 0.85) !important;
+  transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease !important;
+}
+
+/* Kart Hover: Neon parlama yerine zarif cam aydınlanması */
+[class~="bg-vx-card"]:hover,
+.vx-category-card:hover,
+.vx-product-card:hover {
+  background-color: rgba(30, 27, 44, 0.68) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  transform: translateY(-2px) !important;
+}
+
+/* 5. İç Paneller ve Arama Kutusu: Gömülü füme cam efekti */
+#home .vx-popular-panel,
+#home .vx-assurance,
+#home > div:last-child,
+.vx-search-field {
+  background-color: rgba(14, 13, 20, 0.55) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+/* 6. Butonlar: Neon glow yerine keskin, kaliteli dokunsal buton */
+[class*="from-violet-"],
+[class*="from-[#"] {
+  background: #7c52f0 !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+[class*="from-violet-"]:hover,
+[class*="from-[#"]:hover {
+  background-color: #6d42e5 !important;
+  transform: translateY(-1px) !important;
+}
+
+/* 7. Açılır Menüler: Yüksek okunabilirlikli koyu cam */
+[role="menu"],
+.vx-search-results {
+  background-color: rgba(20, 18, 30, 0.92) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
