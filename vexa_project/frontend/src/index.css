@@ -1281,3 +1281,68 @@ body::before { opacity: .16; background-size: 36px 36px; }
   .vx-checkout-page > div { border-radius:13px; }
 }
 @media(prefers-reduced-motion:reduce) { .vx-cart-item,.vx-cart-remove { transition:none; } }
+
+/* ═════════ Camsı (Glassmorphism) Görünüm & Işık Derinliği Geri Yükleme ═════════ */
+body {
+  background:
+    radial-gradient(1000px 560px at 10% -8%, rgba(124, 82, 240, 0.22), transparent 65%),
+    radial-gradient(850px 520px at 96% 12%, rgba(106, 63, 224, 0.16), transparent 62%),
+    linear-gradient(180deg, rgb(var(--vx-bg)) 0%, rgb(var(--vx-bg-end)) 100%) fixed !important;
+}
+
+header, header.fixed {
+  background-color: rgb(var(--vx-bg) / 0.62) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+  backdrop-filter: blur(20px) saturate(145%) !important;
+  border-color: rgba(191, 170, 255, 0.14) !important;
+}
+
+aside {
+  background-color: rgb(var(--vx-surface) / 0.72) !important;
+  background-image: linear-gradient(180deg, rgba(124, 82, 240, 0.06), transparent 60%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  border-color: rgba(191, 170, 255, 0.14) !important;
+}
+
+#home {
+  background:
+    radial-gradient(75% 95% at 92% 15%, rgba(124, 82, 240, 0.24), transparent 70%),
+    linear-gradient(135deg, rgb(var(--vx-card) / 0.72), rgb(var(--vx-surface) / 0.65)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  border-color: rgba(191, 170, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 60px -30px rgba(0, 0, 0, 0.9) !important;
+}
+
+#home .vx-popular-panel,
+#home .vx-assurance,
+#home > div:last-child,
+.vx-search-field {
+  background-color: rgb(var(--vx-surface) / 0.58) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border-color: rgba(191, 170, 255, 0.16) !important;
+}
+
+[class~="bg-vx-card"],
+.vx-category-card,
+.vx-product-card,
+.vx-cart-item,
+.vx-cart-summary,
+.product-detail-buybox {
+  background-color: rgb(var(--vx-card) / 0.65) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 60%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+  backdrop-filter: blur(16px) saturate(135%) !important;
+  border-color: rgba(191, 170, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -24px rgba(0, 0, 0, 0.85) !important;
+}
+
+[role="menu"],
+.vx-search-results {
+  background-color: rgb(var(--vx-card) / 0.95) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border-color: rgba(191, 170, 255, 0.25) !important;
+}
