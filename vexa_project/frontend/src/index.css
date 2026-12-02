@@ -1281,3 +1281,84 @@ body::before { opacity: .16; background-size: 36px 36px; }
   .vx-checkout-page > div { border-radius:13px; }
 }
 @media(prefers-reduced-motion:reduce) { .vx-cart-item,.vx-cart-remove { transition:none; } }
+/* ═════════ Dinamik Marka Renkleri + Camsı (Glassmorphism) Katman ═════════ */
+body {
+  background:
+    radial-gradient(900px 520px at 8% -12%, rgb(var(--vx-accent) / 0.14), transparent 65%),
+    radial-gradient(800px 500px at 96% 18%, rgb(var(--vx-accent-hover) / 0.10), transparent 62%),
+    linear-gradient(180deg, rgb(var(--vx-bg)) 0%, rgb(var(--vx-bg-end)) 100%) fixed !important;
+}
+body::before { opacity: 0.12 !important; }
+
+/* Üst çubuk (Navbar) ve Yan menü (Sidebar): buzlu cam efekti */
+header, header.fixed {
+  background-color: rgb(var(--vx-bg) / 0.65) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+  backdrop-filter: blur(20px) saturate(145%) !important;
+  border-color: rgb(var(--vx-line) / 0.6) !important;
+}
+aside {
+  background-color: rgb(var(--vx-surface) / 0.72) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  border-color: rgb(var(--vx-line) / 0.6) !important;
+}
+footer {
+  background-color: rgb(var(--vx-surface) / 0.65) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
+  border-color: rgb(var(--vx-line) / 0.6) !important;
+}
+
+/* Kartlar, Hero ve Paneller: camsı derinlik + dinamik renkler */
+[class~="bg-vx-card"],
+.vx-category-card,
+.vx-product-card,
+.vx-cart-item,
+.vx-cart-summary,
+.product-detail-buybox {
+  background-color: rgb(var(--vx-card) / 0.65) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 60%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(135%) !important;
+  backdrop-filter: blur(16px) saturate(135%) !important;
+  border-color: rgb(var(--vx-line) / 0.75) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -24px rgba(0, 0, 0, 0.85) !important;
+}
+[class~="bg-vx-card"]:hover,
+.vx-category-card:hover,
+.vx-product-card:hover {
+  border-color: rgb(var(--vx-accent-text) / 0.45) !important;
+}
+
+#home {
+  background: linear-gradient(135deg, rgb(var(--vx-card) / 0.72), rgb(var(--vx-surface) / 0.62)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+  backdrop-filter: blur(18px) saturate(135%) !important;
+  border-color: rgb(var(--vx-line) / 0.8) !important;
+}
+#home .vx-popular-panel,
+#home .vx-assurance,
+#home > div:last-child,
+.vx-search-field {
+  background-color: rgb(var(--vx-surface) / 0.6) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+  border-color: rgb(var(--vx-line) / 0.7) !important;
+}
+
+/* Açılır menüler (Bildirim, Profil, Arama sonuçları): net okunabilirlik */
+[role="menu"],
+.vx-search-results {
+  background-color: rgb(var(--vx-card) / 0.96) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border-color: rgb(var(--vx-line)) !important;
+}
+
+/* Butonlar: dinamik marka vurgusu */
+[class*="from-violet-"],
+[class*="from-[#"] {
+  background-image: linear-gradient(135deg, rgb(var(--vx-accent)), rgb(var(--vx-accent-hover))) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px -12px rgb(var(--vx-accent) / 0.75) !important;
+}
