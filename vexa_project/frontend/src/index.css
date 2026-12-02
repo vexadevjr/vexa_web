@@ -1452,10 +1452,23 @@ p, li, dd, blockquote, .vx-hero-description, .vx-category-description {
 .vx-product-card[class*="border-vx-accent/60"]:hover { border-color: rgba(139, 92, 246, 0.8) !important; }
 
 /* kapak görseli kapsayıcısı: oranlı, ortalı, taşan kısım kırpılır */
+/* ürün kartı kapağı: FitImage kendi cover/contain kararını verir; yalnızca cover modundaki görseli ortala */
 .vx-product-card .aspect-\[16\/10\] { overflow: hidden; }
-.vx-product-card .aspect-\[16\/10\] img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
+.vx-product-card .aspect-\[16\/10\] img.object-cover { object-position: center; }
+.vx-product-card .aspect-\[16\/10\] img.object-contain { object-position: center; }
+
+/* Final CTA ("Projenizi birlikte hayata geçirelim"): diğer kartlarla aynı yüzey, sınır ve yarıçap */
+section[class*="from-vx-accent/25"] {
+  background: var(--s-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--s-line) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  padding: 40px 24px !important;
+}
+section[class*="from-vx-accent/25"]:hover { border-color: var(--s-line-hover) !important; }
+section[class*="from-vx-accent/25"] h2 { color: var(--s-head); }
+section[class*="from-vx-accent/25"] p { color: var(--s-text); line-height: 1.6; }
+@media (min-width: 640px) {
+  section[class*="from-vx-accent/25"] { padding: 48px 40px !important; }
 }
