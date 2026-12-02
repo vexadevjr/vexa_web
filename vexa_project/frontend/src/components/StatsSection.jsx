@@ -1,7 +1,6 @@
 import { Box, Users, ArrowRight } from 'lucide-react'
 import StarBar from './StarBar.jsx'
 import { DiscordIcon } from './Icons.jsx'
-import Shimmer from './Shimmer.jsx'
 import { useSite } from '../context/SiteContext.jsx'
 import { useStats } from '../hooks/useLive.js'
 import { external } from '../lib/scroll.js'
