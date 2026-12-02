@@ -14,154 +14,16 @@ import { formatPrice, discountedTotalFor, totalFor, termsOf, termLabel, discount
 import { useSite } from '../context/SiteContext.jsx'
 import { useEffect, useRef } from 'react'
 
-// ───────── Sepet paneli (sağdan açılır) ─────────
-function useCartRows() {
-  const { cart } = useApp()
-  const { products, termDiscounts = {} } = useSite()
-  return cart.map((item) => {
-    const live = (products || []).find((p) => p.slug === item.product.slug)
-    const p = live || item.product
-    const m = item.months || null
-    const sale = discountInfo(p)
-    const unavailable = !live || p.price == null
-    const badTerm = Boolean(m) && !termsOf(p).includes(m)
-    const ok = !unavailable && !badTerm
-    const unit = ok ? (sale ? sale.old : p.price) : 0
-    const list = ok ? totalFor(unit, m || 1) : 0
-    const total = ok ? (m ? discountedTotalFor(p.price, m, termDiscounts) : p.price) : 0
-    const old = list
-    return { item, p, m, ok, unavailable, badTerm, list, old, total, termPct: m ? Number(termDiscounts[m]) || 0 : 0 }
-  })
-}
-
+// Sepet, çekmece yerine kendi sayfasında açılır. Eski openCart çağrıları da bu rotaya yönlendirilir.
 function CartDrawer() {
-  const { cartOpen, closeCart, removeFromCart, clearCart, restoreCartItems, setCartTerm, checkoutCart, cart } = useApp()
-  const rows = useCartRows()
-  const [off, setOff] = useState([]) // seçimi kaldırılan satırlar (varsayılan: hepsi seçili)
-  const [undo, setUndo] = useState(null) // { items, text }
+  const { cartOpen, closeCart } = useApp()
+  const navigate = useNavigate()
   useEffect(() => {
-    if (!undo) return undefined
-    const t = setTimeout(() => setUndo(null), 7000)
-    return () => clearTimeout(t)
-  }, [undo])
-  const removeOne = (item) => { removeFromCart(item.key); setUndo({ items: [item], text: 'Ürün sepetten çıkarıldı' }) }
-  const clearAll = () => { const all = cart.slice(); clearCart(); setUndo({ items: all, text: 'Sepet temizlendi' }) }
-  useEffect(() => {
-    if (!cartOpen) return undefined
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const key = (e) => e.key === 'Escape' && closeCart()
-    window.addEventListener('keydown', key)
-    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', key) }
-  }, [cartOpen, closeCart])
-  if (!cartOpen) return null
-
-  const valid = rows.filter((r) => r.ok && !off.includes(r.item.key))
-  const selectable = rows.filter((r) => r.ok)
-  const allOn = selectable.length > 0 && valid.length === selectable.length
-  const listSum = valid.reduce((a, r) => a + r.list, 0)
-  const totalSum = valid.reduce((a, r) => a + r.total, 0)
-  const saving = Math.max(0, Math.round((listSum - totalSum) * 100) / 100)
-
-  return createPortal(
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Sepetim">
-      <div className="absolute inset-0 bg-black/70" onClick={closeCart} />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-[440px] flex-col border-l border-vx-line bg-vx-surface shadow-2xl shadow-black/60" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="flex items-center justify-between border-b border-vx-line px-5 py-4">
-          <div>
-            <div className="text-[17px] font-bold text-white">Sepetim <span className="font-medium text-vx-muted">({rows.length} ürün)</span></div>
-            {rows.length > 0 && <button onClick={clearAll} className="mt-0.5 text-[12px] font-semibold text-vx-muted hover:text-rose-300">Sepeti temizle</button>}
-          </div>
-          <button onClick={closeCart} aria-label="Sepeti kapat" className="grid h-10 w-10 place-items-center rounded-xl border border-vx-line bg-vx-card text-white hover:bg-vx-line"><X className="h-5 w-5" /></button>
-        </div>
-
-        {rows.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-            <span className="grid h-16 w-16 place-items-center rounded-3xl bg-vx-card text-vx-accent-text"><PackageOpen className="h-8 w-8" /></span>
-            <div className="mt-4 text-[17px] font-semibold text-white">Sepetiniz boş</div>
-            <p className="mt-1.5 text-[13px] text-vx-muted">Beğendiğiniz hizmetleri sepete ekleyin, tek yerden sipariş verin.</p>
-            <button onClick={closeCart} className="mt-6 h-11 rounded-xl bg-vx-accent px-6 text-[14px] font-bold text-white hover:bg-vx-accent-hover">Alışverişe Devam Et</button>
-          </div>
-        ) : (
-          <>
-            {selectable.length > 1 && (
-              <div className="flex items-center justify-between border-b border-vx-line bg-vx-card/50 px-5 py-2.5 text-[12.5px]">
-                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-zinc-200"><input type="checkbox" className="h-4 w-4 accent-violet-500" checked={allOn} onChange={(e) => setOff(e.target.checked ? [] : selectable.map((r) => r.item.key))} /> Tümünü seç</label>
-                <span className="text-vx-muted">{valid.length}/{selectable.length} ürün seçili</span>
-              </div>
-            )}
-            <ul className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-              {rows.map(({ item, p, m, ok, unavailable, badTerm, list, old, total, termPct }) => {
-                const cover = (p.images || [])[0]
-                return (
-                  <li key={item.key} className={`rounded-2xl border p-3 ${ok ? 'border-vx-line bg-vx-card' : 'border-amber-500/40 bg-amber-500/5'}`}>
-                    <div className="flex gap-3">
-                      {selectable.length > 1 && <input type="checkbox" disabled={!ok} aria-label={`${p.name} siparişe dahil`} checked={ok && !off.includes(item.key)} onChange={(e) => setOff((l) => (e.target.checked ? l.filter((x) => x !== item.key) : [...l, item.key]))} className="mt-1 h-4 w-4 shrink-0 accent-violet-500" />}
-                      <Link to={productPath(p)} onClick={closeCart} className="block h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-vx-line bg-vx-surface">
-                        {cover ? <FitImage src={cover} alt={p.name} className="h-full w-full" /> : <span className="grid h-full w-full place-items-center bg-gradient-to-br from-vx-accent/30 to-vx-surface text-xl font-black text-white/60">{(p.name || '?').slice(0, 1)}</span>}
-                      </Link>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <Link to={productPath(p)} onClick={closeCart} className="line-clamp-2 text-[14px] font-semibold leading-snug text-white hover:text-vx-accent-soft">{p.name}</Link>
-                          <button onClick={() => removeOne(item)} aria-label={`${p.name} ürününü sepetten çıkar`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-vx-muted hover:bg-rose-500/10 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>
-                        </div>
-                        <div className="mt-0.5 text-[12px] text-vx-muted">{p.subCategory || 'Hizmet'}{!m && p.period ? ` · ${p.period}` : ''}</div>
-                        {ok && <div className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-zinc-400"><Clock className="h-3 w-3" /> Teslim: {deliveryLabel(p)}</div>}
-                      </div>
-                    </div>
-
-                    {m && (
-                      <div className="mt-3" role="radiogroup" aria-label="Abonelik süresi">
-                        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-vx-muted">Abonelik süresi</div>
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {termsOf(p).map((t) => (
-                            <button key={t} type="button" role="radio" aria-checked={t === m} onClick={() => setCartTerm(item.key, t)} className={`h-9 rounded-lg border text-[12px] font-semibold transition-colors ${t === m ? 'border-vx-accent bg-vx-accent/20 text-white' : 'border-vx-line bg-vx-surface text-zinc-300 hover:border-vx-accent-text/40'}`}>{t === 12 ? 'Yıllık' : `${t} Ay`}</button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {ok ? (
-                      <div className="mt-3 flex items-end justify-between gap-3 border-t border-vx-line pt-3">
-                        <div className="text-[12px] text-vx-muted">{m ? `${termLabel(m)} · aylık ${formatPrice(p.price)}` : 'Tek seferlik'}{termPct > 0 && <div className="mt-0.5 font-semibold text-emerald-400">%{termPct} dönem indirimi</div>}</div>
-                        <div className="text-right">
-                          {old > total && <div className="text-[12px] tabular-nums text-zinc-500 line-through">{formatPrice(old)}</div>}
-                          <div className="text-[18px] font-black tabular-nums text-white">{formatPrice(total)}</div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-3 flex items-start gap-2 border-t border-amber-500/30 pt-3 text-[12px] text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{badTerm ? 'Bu abonelik süresi artık sunulmuyor. Yukarıdan başka bir süre seçin.' : unavailable ? 'Bu ürün artık satışta değil veya fiyatı değişti. Sepetten çıkarın.' : ''}</div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-
-            {undo && (
-              <div role="status" className="mx-4 mb-2 flex items-center justify-between gap-3 rounded-xl border border-vx-line bg-vx-card px-4 py-2.5 text-[12.5px] text-zinc-200">
-                <span>{undo.text}</span>
-                <button onClick={() => { restoreCartItems(undo.items); setUndo(null) }} className="inline-flex items-center gap-1 font-bold text-vx-accent-text hover:text-white"><Undo2 className="h-3.5 w-3.5" /> Geri al</button>
-              </div>
-            )}
-            <div className="border-t border-vx-line bg-vx-card px-5 pb-5 pt-4" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
-              <div className="space-y-1.5 text-[13px]">
-                <div className="flex justify-between text-vx-muted"><span>Seçili ürünlerin toplamı</span><span className="tabular-nums">{formatPrice(listSum)}</span></div>
-                {saving > 0 && <div className="flex justify-between font-semibold text-emerald-400"><span>Toplam indirim</span><span className="tabular-nums">−{formatPrice(saving)}</span></div>}
-                <div className="flex items-baseline justify-between pt-1.5"><span className="text-[14px] font-semibold text-white">Ödenecek tutar</span><span className="text-[24px] font-black tabular-nums text-white">{formatPrice(totalSum)}</span></div>
-              </div>
-              {saving > 0 && <div className="mt-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-center text-[12px] font-semibold text-emerald-300">Bu sepette {formatPrice(saving)} tasarruf ediyorsunuz</div>}
-              <button disabled={!valid.length} onClick={() => checkoutCart(valid.map((r) => r.item))} className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-500 to-violet-700 text-[15px] font-bold text-white ring-1 ring-inset ring-white/20 transition hover:from-violet-400 hover:to-violet-600 disabled:cursor-not-allowed disabled:opacity-50">
-                <Lock className="h-4 w-4" /> {valid.length ? `Seçilenleri Onayla (${valid.length})` : 'Ürün seçin'} <ArrowRight className="h-4 w-4" />
-              </button>
-              {valid.length > 1 && <p className="mt-2 text-center text-[11.5px] text-vx-muted">Sepetinizdeki {valid.length} hizmet tek ekranda, tek onayla sipariş edilir.</p>}
-              <p className="mt-1.5 flex items-center justify-center gap-1.5 text-[11.5px] text-vx-muted"><ShieldCheck className="h-3.5 w-3.5" /> Bu adımda ödeme alınmaz · İş başlamadan ücretsiz iptal</p>
-            </div>
-          </>
-        )}
-      </aside>
-    </div>,
-    document.body
-  )
+    if (!cartOpen) return
+    closeCart()
+    navigate('/sepet')
+  }, [cartOpen, closeCart, navigate])
+  return null
 }
 
 // "Sepete eklendi" bildirimi

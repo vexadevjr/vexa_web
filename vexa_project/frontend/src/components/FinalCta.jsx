@@ -1,108 +1,19 @@
-
-import {
-  ArrowRight,
-  MessageSquare,
-  ShieldCheck,
-  Clock3,
-  Sparkles
-} from 'lucide-react'
-
+import { ArrowRight, MessageSquare } from 'lucide-react'
 import { DiscordIcon } from './Icons.jsx'
 import Button from './Button.jsx'
 import { useSite } from '../context/SiteContext.jsx'
 import { siteConfig } from '../config/siteConfig.js'
+import { external } from '../lib/scroll.js'
 
 export default function FinalCta() {
   const { links } = useSite()
-
   return (
-    <section className="vx-final-cta">
-
-      <div className="vx-final-cta-main">
-
-        <span className="vx-final-cta-eyebrow">
-          <span className="vx-final-cta-dot" />
-          BİRLİKTE BAŞLAYALIM
-        </span>
-
-        <h2>
-          Projeniz için doğru çözümü birlikte belirleyelim.
-        </h2>
-
-        <p>
-          İhtiyacınızı ve hedefinizi bize anlatın.
-          Size en uygun paketi veya kapsamı netleştirilmiş
-          özel teklifimizi aynı gün içinde iletelim.
-        </p>
-
-        <div className="vx-final-cta-actions">
-
-          <Button
-            size="lg"
-            className="w-full sm:w-auto"
-            to={`${siteConfig.routes.contact}?konu=Fiyat%20Teklifi`}
-          >
-            <MessageSquare size={17} />
-            Ücretsiz teklif alın
-            <ArrowRight size={17} />
-          </Button>
-
-          {links.discord && (
-            <Button
-              size="lg"
-              variant="secondary"
-              className="w-full sm:w-auto"
-              href={links.discord}
-              external
-            >
-              <DiscordIcon size={17} />
-              Discord'a katıl
-            </Button>
-          )}
-
-        </div>
-      </div>
-
-      <div className="vx-final-cta-side">
-
-        <div className="vx-final-cta-side-heading">
-          <Sparkles size={17} />
-          Süreç nasıl ilerliyor?
-        </div>
-
-        <div className="vx-final-cta-step">
-          <span className="vx-final-cta-step-icon">
-            <MessageSquare size={17} />
-          </span>
-
-          <span>
-            <strong>İhtiyacınızı paylaşın</strong>
-            <small>Projenizi ve beklentinizi dinleyelim.</small>
-          </span>
-        </div>
-
-        <div className="vx-final-cta-step">
-          <span className="vx-final-cta-step-icon">
-            <ShieldCheck size={17} />
-          </span>
-
-          <span>
-            <strong>Size özel çözüm</strong>
-            <small>Kapsamı ve fiyatı birlikte netleştirelim.</small>
-          </span>
-        </div>
-
-        <div className="vx-final-cta-step">
-          <span className="vx-final-cta-step-icon">
-            <Clock3 size={17} />
-          </span>
-
-          <span>
-            <strong>Hızlı geri dönüş</strong>
-            <small>Teklifinizi aynı gün içinde iletelim.</small>
-          </span>
-        </div>
-
+    <section className="relative overflow-hidden rounded-3xl border border-vx-accent/40 bg-gradient-to-r from-vx-accent/25 to-vx-card p-6 sm:p-12 text-center">
+      <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">Projenizi birlikte hayata geçirelim</h2>
+      <p className="mt-3 mx-auto max-w-[560px] text-[15px] text-zinc-200">İhtiyacınızı anlatın, size uygun paketi veya özel teklifi aynı gün içinde iletelim.</p>
+      <div className="mt-7 flex flex-wrap justify-center gap-3">
+        <Button size="lg" className="w-full sm:w-auto" to={`${siteConfig.routes.contact}?konu=Fiyat%20Teklifi`}><MessageSquare className="w-5 h-5" /> Ücretsiz Teklif Al <ArrowRight className="w-4 h-4" /></Button>
+        {links.discord && <Button size="lg" variant="secondary" className="w-full sm:w-auto" href={links.discord} external><DiscordIcon className="w-5 h-5" /> Discord'a Katıl</Button>}
       </div>
     </section>
   )

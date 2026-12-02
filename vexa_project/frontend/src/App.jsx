@@ -6,6 +6,7 @@ import Header from './components/Header.jsx'
 import AuthModal from './components/AuthModal.jsx'
 import OrderModal from './components/OrderModal.jsx'
 import Home from './pages/Home.jsx'
+import CartPage from './pages/CartPage.jsx'
 import CategoryPage from './pages/CategoryPage.jsx'
 import Portfolio from './pages/Portfolio.jsx'
 import Contact from './pages/Contact.jsx'
@@ -104,10 +105,12 @@ function Splash({ exiting = false }) {
 
 function PublicApp() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const { authOpen, orderProduct, closeOrder } = useApp()
+  const { authOpen, closeOrder } = useApp()
   const { ready, categories } = useSite()
   const ann = useActiveAnnouncement()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { orderItems } = useApp()
   const [splashVisible, setSplashVisible] = useState(true)
 
   useEffect(() => {
@@ -115,6 +118,11 @@ function PublicApp() {
     const timer = window.setTimeout(() => setSplashVisible(false), 520)
     return () => window.clearTimeout(timer)
   }, [ready])
+
+  useEffect(() => {
+    if (orderItems && pathname !== '/odeme') navigate('/odeme')
+    else if (!orderItems && pathname === '/odeme') navigate('/sepet', { replace: true })
+  }, [orderItems, pathname, navigate])
 
   // lock the page behind the mobile menu drawer
   useEffect(() => {
@@ -142,6 +150,8 @@ function PublicApp() {
         <div key={pathname} className="vx-rise space-y-6">
         <Routes>
           <Route path={routes.home} element={<Home />} />
+          <Route path="/sepet" element={<CartPage />} />
+          <Route path="/odeme" element={<OrderModal onClose={closeOrder} />} />
           {categories.map((c) => <Route key={c.id} path={c.path} element={<CategoryPage category={c} />} />)}
           <Route path="/discord-botlari" element={<Navigate to={routes.bots} replace />} />
           <Route path={routes.portfolio} element={<Portfolio />} />
@@ -163,7 +173,7 @@ function PublicApp() {
 
       <CookieBanner />
       {authOpen && <AuthModal />}
-      {orderProduct && <OrderModal product={orderProduct} onClose={closeOrder} />}
+
     </div>
   )
 }

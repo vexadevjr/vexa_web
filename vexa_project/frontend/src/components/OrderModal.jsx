@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Clock, Lock, Package, ShieldCheck, Tag, Trash2, X, AlertTriangle } from 'lucide-react'
 import Button from './Button.jsx'
 import Field, { inputCls } from './Field.jsx'
 import FitImage from './FitImage.jsx'
 import TrustBadges from './TrustBadges.jsx'
-import TermPicker from './TermPicker.jsx'
 import OrderFields from './OrderFields.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { useSite } from '../context/SiteContext.jsx'
@@ -14,7 +12,7 @@ import { api } from '../lib/api.js'
 import { formatPrice, deliveryLabel, discountInfo, termLabel, termsOf, totalFor, discountedTotalFor, estimateDelivery } from '../lib/format.js'
 import { validateOrderFields } from '../config/orderFields.js'
 
-const STEPS = ['Sepetim', 'Bilgiler', 'Onay']
+const STEPS = ['Sipariş', 'Bilgiler', 'Onay']
 
 function Stepper({ step }) {
   return (
@@ -74,14 +72,6 @@ export default function OrderModal({ onClose }) {
   const [couponMsg, setCouponMsg] = useState(null)
   const [couponBusy, setCouponBusy] = useState(false)
 
-  useEffect(() => {
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e) => e.key === 'Escape' && !busy && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey) }
-  }, [onClose, busy])
-
   // canlı ürün verisi (fiyat/alan değişmiş olabilir); fiyatı sunucu zaten kendi kataloğundan alır
   const rows = useMemo(
     () =>
@@ -114,7 +104,6 @@ export default function OrderModal({ onClose }) {
   const saving = Math.max(0, Math.round((sumOld - sumPre) * 100) / 100)
   const allDone = rows.length > 0 && placed.length > 0 && pending.length === 0
 
-  const setMonths = (key, m) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, months: m } : l)))
   const dropLine = (key) => setLines((ls) => (ls.length > 1 ? ls.filter((l) => l.key !== key) : ls))
   // çoklu siparişte: önceki ürünün gizli olmayan bilgilerini (sunucu ID, bot adı, davet bağlantısı...) bu ürüne kopyala
   const SKIP_COPY = ['botToken', 'botLogo']
@@ -182,9 +171,9 @@ export default function OrderModal({ onClose }) {
 
   // ───── sipariş tamamlandı ─────
   if (allDone) {
-    return createPortal(
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Siparişiniz alındı">
-        <div className="mx-auto my-8 w-full max-w-xl rounded-2xl border border-vx-line bg-vx-card p-6 sm:p-8">
+    return (
+      <div className="vx-checkout-page min-h-[70vh] py-5 sm:py-8">
+        <div className="mx-auto w-full max-w-3xl rounded-2xl border border-vx-line bg-vx-card p-6 sm:p-8">
           <div className="text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-300"><Check className="h-8 w-8" /></span>
             <h2 className="mt-4 text-xl font-bold text-white">{placed.length > 1 ? `${placed.length} siparişiniz alındı` : 'Siparişiniz alındı'}</h2>
@@ -206,22 +195,21 @@ export default function OrderModal({ onClose }) {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button size="sm" onClick={() => { onClose(); navigate(routes.orders) }}><Package className="h-4 w-4" /> Siparişlerime git</Button>
             {links && links.payment && <Button size="sm" href={links.payment} external>Ödeme bilgileri</Button>}
-            <Button variant="secondary" size="sm" onClick={onClose}>Kapat</Button>
+            <Button variant="secondary" size="sm" onClick={() => { onClose(); navigate(routes.home) }}>Kapat</Button>
           </div>
         </div>
-      </div>,
-      document.body
+      </div>
     )
   }
 
   const filled = (r) => (r.p.orderFields || []).map((d) => ({ d, v: (extra[r.key] || {})[d.key] })).filter((x) => x.v && typeof x.v === 'string' && x.d.label && !/token|secret|şifre/i.test(`${x.d.key}${x.d.label}`))
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Sipariş" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="mx-auto my-2 w-full max-w-5xl rounded-2xl border border-vx-line bg-vx-card sm:my-6">
+  return (
+    <div className="vx-checkout-page min-h-[70vh] py-4 sm:py-7">
+      <div className="mx-auto w-full max-w-[1180px] rounded-2xl border border-vx-line bg-vx-card">
         <div className="flex items-center justify-between gap-4 border-b border-vx-line px-5 py-4 sm:px-7">
           <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-vx-accent/20 text-vx-accent-soft"><Lock className="h-[18px] w-[18px]" /></span><div><div className="text-[16px] font-bold text-white">Güvenli Sipariş</div><div className="text-[12px] text-vx-muted">{rows.length} hizmet · {user.email}</div></div></div>
-          <button onClick={onClose} disabled={busy} aria-label="Kapat" className="grid h-10 w-10 place-items-center rounded-xl border border-vx-line bg-vx-surface text-white hover:bg-vx-line"><X className="h-5 w-5" /></button>
+          <button onClick={() => { onClose(); navigate('/sepet') }} disabled={busy} aria-label="Kapat" className="grid h-10 w-10 place-items-center rounded-xl border border-vx-line bg-vx-surface text-white hover:bg-vx-line"><X className="h-5 w-5" /></button>
         </div>
 
         <div className="border-b border-vx-line px-5 py-4 sm:px-7"><Stepper step={step} /></div>
@@ -229,6 +217,7 @@ export default function OrderModal({ onClose }) {
         <div className="grid grid-cols-1 gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_330px]">
           <div className="min-w-0">
             {step === 1 && (
+              <>
               <ul className="space-y-4">
                 {rows.map((r) => {
                   const cover = (r.p.images || [])[0]
@@ -246,7 +235,6 @@ export default function OrderModal({ onClose }) {
                           <div className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] text-zinc-300"><Clock className="h-3.5 w-3.5 text-vx-accent-text" /> Tahmini teslim: {deliveryLabel(r.p)}{estimateDelivery(deliveryLabel(r.p)) ? ` · bugün onaylanırsa ${estimateDelivery(deliveryLabel(r.p))}` : ''}</div>
                         </div>
                       </div>
-                      {r.ok && r.terms.length > 0 && <div className="mt-4"><div className="mb-2 text-[12px] font-semibold text-vx-muted">Abonelik süresi</div><TermPicker product={r.p} value={r.mm} onChange={(m) => setMonths(r.key, m)} discounts={termDiscounts} /></div>}
                       {r.ok ? (
                         <div className="mt-4 flex items-end justify-between gap-4 border-t border-vx-line pt-3">
                           <div className="text-[12.5px] text-vx-muted">{r.terms.length ? `${termLabel(r.mm)} · aylık ${formatPrice(r.p.price)}` : 'Tek seferlik'}{r.termPct > 0 && <div className="font-semibold text-emerald-400">%{r.termPct} toplu ödeme indirimi</div>}{r.sale && <div className="font-semibold text-rose-300">%{r.sale.pct} kampanya indirimi</div>}</div>
@@ -259,40 +247,6 @@ export default function OrderModal({ onClose }) {
                   )
                 })}
               </ul>
-            )}
-
-            {step === 2 && (
-              <div className="space-y-5">
-                {pending.map((r, i) => (
-                  <section key={r.key} className="rounded-2xl border border-vx-line bg-vx-surface/50 p-4 sm:p-5">
-                    <div className="mb-3 flex flex-wrap items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-vx-accent/20 text-[12px] font-bold text-vx-accent-soft">{i + 1}</span><h3 className="min-w-0 flex-1 text-[15px] font-bold text-white">{r.p.name}</h3>{canCopy(r, pending[i - 1]) && <button type="button" onClick={() => copyFrom(r, pending[i - 1])} className="h-8 rounded-lg border border-vx-line bg-vx-surface px-3 text-[12px] font-semibold text-vx-accent-text hover:text-white">Önceki ürünün bilgilerini kullan</button>}</div>
-                    {r.result && r.result.error && <p role="alert" className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12.5px] text-rose-300">{r.result.error}</p>}
-                    {(r.p.orderFields || []).length > 0 ? (
-                      <div className="grid grid-cols-1 gap-4"><OrderFields product={r.p} values={extra[r.key] || {}} onChange={(k, v) => setVal(r.key, k, v)} errors={lineErrors[r.key] || {}} /></div>
-                    ) : (
-                      <p className="text-[13px] text-vx-muted">Bu hizmet için sizden ek bilgi istenmiyor.</p>
-                    )}
-                  </section>
-                ))}
-                <Field label="Siparişe not (isteğe bağlı)"><textarea className={`${inputCls} h-24 resize-none py-3`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Özel isteklerinizi veya sorularınızı yazabilirsiniz." /></Field>
-              </div>
-            )}
-
-            {step === 3 && (
-              <form onSubmit={submit} noValidate className="space-y-5">
-                {placed.length > 0 && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200">{placed.map((r) => `${r.p.name}: ${r.result.orderNo}`).join(' · ')} alındı. Kalanlar için tekrar deneyin.</div>}
-                <div className="divide-y divide-vx-line rounded-2xl border border-vx-line bg-vx-surface/50">
-                  {pending.map((r) => (
-                    <div key={r.key} className="px-4 py-3.5 sm:px-5">
-                      <div className="flex items-start justify-between gap-4"><div className="min-w-0"><div className="text-[14px] font-semibold text-white">{r.p.name}</div><div className="text-[12px] text-vx-muted">{r.terms.length ? `${termLabel(r.mm)} · aylık ${formatPrice(r.p.price)}` : 'Tek seferlik'}</div></div><Money old={r.old} now={r.total} /></div>
-                      {r.couponAmt > 0 && <div className="mt-1 text-right text-[12px] font-semibold text-emerald-400">Kupon ({coupon.code}) −{formatPrice(r.couponAmt)}</div>}
-                      {filled(r).length > 0 && <dl className="mt-2 grid gap-x-6 gap-y-0.5 text-[12px] sm:grid-cols-2">{filled(r).map(({ d, v }) => <div key={d.key} className="flex gap-1.5"><dt className="text-vx-muted">{d.label}:</dt><dd className="truncate text-zinc-200">{v}</dd></div>)}</dl>}
-                      {r.result && r.result.error && <p role="alert" className="mt-2 text-[12.5px] text-rose-300">{r.result.error}</p>}
-                    </div>
-                  ))}
-                  <div className="grid gap-x-6 gap-y-1 px-4 py-3.5 text-[13px] sm:grid-cols-2 sm:px-5"><div><span className="text-vx-muted">Sipariş sahibi: </span><span className="text-zinc-100">{user.name}</span></div><div className="min-w-0"><span className="text-vx-muted">E-posta: </span><span className="break-all text-zinc-100">{user.email}</span></div>{note.trim() && <div className="sm:col-span-2"><span className="text-vx-muted">Not: </span><span className="text-zinc-100">{note.length > 120 ? `${note.slice(0, 120)}…` : note}</span></div>}</div>
-                </div>
-                <button type="button" onClick={() => setStep(2)} className="text-[12.5px] font-semibold text-vx-accent-text hover:text-vx-accent-soft">Bilgileri düzenle</button>
                 <div className="rounded-2xl border border-vx-line bg-vx-surface p-4 sm:p-5">
                   <div className="flex items-start gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-vx-accent/20 text-vx-accent-soft"><Tag className="h-5 w-5" /></span>
@@ -320,6 +274,41 @@ export default function OrderModal({ onClose }) {
                   )}
                   {couponMsg && !coupon && <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[13.5px] text-rose-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {couponMsg.text}</p>}
                 </div>
+              </>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-5">
+                {pending.map((r, i) => (
+                  <section key={r.key} className="rounded-2xl border border-vx-line bg-vx-surface/50 p-4 sm:p-5">
+                    <div className="mb-3 flex flex-wrap items-center gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-vx-accent/20 text-[12px] font-bold text-vx-accent-soft">{i + 1}</span><h3 className="min-w-0 flex-1 text-[15px] font-bold text-white">{r.p.name}</h3>{canCopy(r, pending[i - 1]) && <button type="button" onClick={() => copyFrom(r, pending[i - 1])} className="h-8 rounded-lg border border-vx-line bg-vx-surface px-3 text-[12px] font-semibold text-vx-accent-text hover:text-white">Önceki ürünün bilgilerini kullan</button>}</div>
+                    {r.result && r.result.error && <p role="alert" className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12.5px] text-rose-300">{r.result.error}</p>}
+                    {(r.p.orderFields || []).length > 0 ? (
+                      <div className="grid grid-cols-1 gap-4"><OrderFields product={r.p} values={extra[r.key] || {}} onChange={(k, v) => setVal(r.key, k, v)} errors={lineErrors[r.key] || {}} /></div>
+                    ) : (
+                      <p className="text-[13px] text-vx-muted">Bu hizmet için sizden ek bilgi istenmiyor.</p>
+                    )}
+                  </section>
+                ))}
+                <Field label="Siparişe not (isteğe bağlı)"><textarea className={`${inputCls} h-24 resize-none py-3`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Özel isteklerinizi veya sorularınızı yazabilirsiniz." /></Field>
+              </div>
+            )}
+
+            {step === 3 && (
+              <form onSubmit={submit} noValidate className="space-y-5">
+                {placed.length > 0 && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200">{placed.map((r) => `${r.p.name}: ${r.result.orderNo}`).join(' · ')} alındı. Kalanlar için tekrar deneyin.</div>}
+                <div className="divide-y divide-vx-line rounded-2xl border border-vx-line bg-vx-surface/50">
+                  {pending.map((r) => (
+                    <div key={r.key} className="px-4 py-3.5 sm:px-5">
+                      <div className="flex items-start justify-between gap-4"><div className="min-w-0"><div className="text-[14px] font-semibold text-white">{r.p.name}</div><div className="text-[12px] text-vx-muted">{r.terms.length ? `${termLabel(r.mm)} · aylık ${formatPrice(r.p.price)}` : 'Tek seferlik'}</div></div><Money old={r.old} now={r.total} /></div>
+                      {r.couponAmt > 0 && <div className="mt-1 text-right text-[12px] font-semibold text-emerald-400">Kupon ({coupon.code}) −{formatPrice(r.couponAmt)}</div>}
+                      {filled(r).length > 0 && <dl className="mt-3 grid min-w-0 grid-cols-1 gap-2 text-[12px] sm:grid-cols-2">{filled(r).map(({ d, v }) => <div key={d.key} className="min-w-0 rounded-lg border border-vx-line/70 bg-vx-card/60 px-3 py-2"><dt className="mb-1 text-[10px] font-bold uppercase tracking-wide text-vx-muted">{d.label}</dt><dd className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-zinc-100">{v}</dd></div>)}</dl>}
+                      {r.result && r.result.error && <p role="alert" className="mt-2 text-[12.5px] text-rose-300">{r.result.error}</p>}
+                    </div>
+                  ))}
+                  <div className="grid gap-x-6 gap-y-1 px-4 py-3.5 text-[13px] sm:grid-cols-2 sm:px-5"><div className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide text-vx-muted">Sipariş sahibi</span><span className="mt-1 block break-words text-zinc-100">{user.name}</span></div><div className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide text-vx-muted">E-posta</span><span className="mt-1 block break-all text-zinc-100">{user.email}</span></div>{note.trim() && <div className="sm:col-span-2"><span className="text-vx-muted">Not: </span><span className="text-zinc-100">{note.length > 120 ? `${note.slice(0, 120)}…` : note}</span></div>}</div>
+                </div>
+                <button type="button" onClick={() => setStep(2)} className="text-[12.5px] font-semibold text-vx-accent-text hover:text-vx-accent-soft">Bilgileri düzenle</button>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-vx-line bg-vx-surface p-3.5">
                   <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setLegalError('') }} className="mt-1 h-4 w-4 shrink-0 accent-violet-500" />
                   <span className="text-[13px] leading-relaxed text-zinc-200">
@@ -335,7 +324,7 @@ export default function OrderModal({ onClose }) {
             )}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-vx-line pt-5">
-              {step > 1 ? <Button variant="secondary" onClick={() => setStep(step - 1)} disabled={busy}><ArrowLeft className="h-4 w-4" /> Geri</Button> : <Button variant="secondary" onClick={onClose}>Vazgeç</Button>}
+              {step > 1 ? <Button variant="secondary" onClick={() => setStep(step - 1)} disabled={busy}><ArrowLeft className="h-4 w-4" /> Geri</Button> : <Button variant="secondary" onClick={() => { onClose(); navigate('/sepet') }}>Vazgeç</Button>}
               <div className="text-right lg:hidden"><div className="text-[11px] text-vx-muted">Ödenecek tutar</div><div className="text-[18px] font-black tabular-nums text-white">{formatPrice(sumTotal)}</div></div>
               {step === 1 && <Button onClick={() => setStep(2)} disabled={!pending.length}>Bilgilere Geç <ArrowRight className="h-4 w-4" /></Button>}
               {step === 2 && <Button onClick={toInfo} disabled={!pending.length}>Siparişi İncele <ArrowRight className="h-4 w-4" /></Button>}
@@ -360,7 +349,6 @@ export default function OrderModal({ onClose }) {
           </aside>
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   )
 }
