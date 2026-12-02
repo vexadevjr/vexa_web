@@ -29,7 +29,7 @@ export default function CategoryShowcase() {
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2">
+      <div className="vx-category-grid mt-6 grid grid-cols-1 items-stretch gap-5 md:grid-cols-2">
         {categories.map((c, i) => {
           const Icon = iconFor(c.icon)
           const list = products.filter((p) => p.category === c.id)
@@ -37,8 +37,8 @@ export default function CategoryShowcase() {
           const min = priced.length ? priced.reduce((a, b) => (b.price < a.price ? b : a)) : null
           const monthly = min && termsOf(min).length > 0
           return (
-            <article key={c.id} className="flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#111114] p-5 transition-colors hover:border-white/[0.16] sm:p-6">
-              <div className="flex items-center justify-between gap-4">
+            <article key={c.id} className="vx-category-card flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#111114] p-5 transition-colors hover:border-white/[0.16] sm:p-6">
+              <div className="vx-category-card-head flex items-center justify-between gap-4">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-[#18181b] text-zinc-200"><Icon className="h-5 w-5" /></span>
                 <span className="font-mono text-xs text-zinc-500">{String(i + 1).padStart(2, '0')}</span>
               </div>

@@ -46,7 +46,7 @@ function TrustStats() {
   if (!cells.length) return null
   const cols = cells.length === 1 ? 'sm:grid-cols-1' : cells.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
   return (
-    <div className={`grid grid-cols-1 ${cols} divide-y divide-white/[0.06] border-t border-white/[0.08] bg-[#09090b] sm:divide-x sm:divide-y-0`}>
+    <div className={`vx-trust-stats grid grid-cols-1 ${cols} divide-y divide-white/[0.06] border-t border-white/[0.08] bg-[#09090b] sm:divide-x sm:divide-y-0`}>
       {cells.map(({ key, ...c }) => <StatCell key={key} {...c} />)}
     </div>
   )
