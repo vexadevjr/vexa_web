@@ -1296,3 +1296,154 @@ body::before { opacity: .16; background-size: 36px 36px; }
 @media (max-width: 767px) {
   .vx-category-card { padding: 20px !important; }
 }
+/* ═════════ Vexstar v3: keskin yüzeyler, net sınırlar, neon/parlama yok ═════════ */
+:root {
+  --s-bg: #09090b;
+  --s-card: #111114;
+  --s-inner: #16161a;
+  --s-line: rgba(255, 255, 255, 0.08);
+  --s-line-hover: rgba(139, 92, 246, 0.45);
+  --s-head: #fafafa;
+  --s-text: #a1a1aa;
+}
+/* admin paneli açık temada kalır */
+.vx-light {
+  --s-bg: #f3f3f8;
+  --s-card: #ffffff;
+  --s-inner: #f6f6fa;
+  --s-line: rgb(220, 219, 232);
+  --s-line-hover: rgba(108, 62, 232, 0.55);
+  --s-head: #1b1830;
+  --s-text: #6b6786;
+}
+
+/* 1. YÜZEY VE DERİNLİK */
+body {
+  background-color: var(--s-bg) !important;
+  background-image: none !important;
+  font-variant-numeric: tabular-nums; /* fiyat ve istatistik rakamları */
+}
+body::before { background: none !important; opacity: 0 !important; }
+.vx-light, .vx-light body { background: var(--s-bg); }
+
+[class~="bg-vx-card"],
+.vx-category-card,
+.vx-product-card,
+.vx-assurance,
+.vx-popular-panel,
+.vx-hero-stats,
+.vx-hero-bubble,
+.vx-search-results,
+.auth-modal,
+#home,
+#home .vx-popular-panel,
+.product-detail-buybox {
+  background: var(--s-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--s-line) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+aside, header {
+  background: var(--s-card) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+aside { border-right: 1px solid var(--s-line) !important; }
+header { border-bottom: 1px solid var(--s-line) !important; }
+footer { background-image: none !important; border-top: 1px solid var(--s-line); }
+
+/* iç bileşenler ve input alanları */
+input, select, textarea,
+.auth-form input:not([type="checkbox"]),
+.vx-search-field,
+.product-detail-price-table,
+.vx-category-count,
+.vx-search-hint,
+.auth-tabs {
+  background: var(--s-inner) !important;
+  background-image: none !important;
+  border: 1px solid var(--s-line) !important;
+  box-shadow: none !important;
+}
+input:focus, textarea:focus, select:focus,
+.vx-search-field:focus-within, .vx-search-field.is-open {
+  border-color: var(--s-line-hover) !important;
+  box-shadow: none !important;
+}
+.vx-category-card-head > span:first-child,
+.vx-hero-stat-cell > span:first-child,
+.vx-search-icon,
+.vx-hero-bubble-icon,
+.vx-popular-panel li > a > span:first-child {
+  background: var(--s-inner) !important;
+  border: 1px solid var(--s-line) !important;
+  box-shadow: none !important;
+}
+
+/* hover: sınır mor, parlama yok */
+[class~="bg-vx-card"]:hover,
+article[class~="bg-vx-card"]:hover,
+figure[class~="bg-vx-card"]:hover,
+[class~="bg-vx-card"]:is(article, figure, section):hover,
+.vx-category-card:hover,
+.vx-product-card:hover,
+.vx-assurance:hover,
+.vx-hero-bubble:hover {
+  border-color: var(--s-line-hover) !important;
+  box-shadow: none !important;
+}
+
+/* neon / bulanık efektleri kaldır */
+.vx-hero-shell { background: var(--s-line) !important; box-shadow: none !important; }
+.vx-hero-panel { background: var(--s-card) !important; background-image: none !important; }
+.vx-hero-panel::before, .vx-hero-panel::after,
+.vx-hero-copy::before, .vx-hero-visual-wrap::before,
+.vx-section-glow { background: none !important; box-shadow: none !important; border-color: transparent !important; }
+.vx-section-grid, .vx-grid { opacity: 0.12 !important; }
+.vx-hero-visual, .vx-hero-visual > img { filter: none !important; }
+.vx-hero-visual > .vx-spin-slow, .vx-hero-visual > .vx-spin-rev { box-shadow: none !important; }
+.vx-hero-title, .vx-hero-title > span { text-shadow: none !important; filter: none !important; }
+.vx-hero-actions > a:first-child { box-shadow: none !important; }
+.vx-category-card::before { background: none !important; }
+[class*="from-violet-"], .auth-form button[type="submit"] { box-shadow: none !important; }
+.vx-hero-stat-cell:hover { background: var(--s-inner) !important; }
+
+/* 2. TİPOGRAFİ */
+h1, h2, h3, .vx-hero-title { color: var(--s-head); letter-spacing: -0.025em !important; }
+.vx-hero-title > span { color: transparent; } /* gradyanlı vurgu kelimesi korunur */
+p, li, dd, blockquote, .vx-hero-description, .vx-category-description {
+  color: var(--s-text);
+  line-height: 1.6;
+}
+.vx-hero-description { color: var(--s-text) !important; line-height: 1.6 !important; }
+.vx-product-card, .vx-hero-stats, .vx-assurance, .product-detail-price-table, .product-term-price {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. DÜZEN VE HİZALAMA */
+@media (min-width: 768px) {
+  .vx-category-grid.vx-category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+.vx-product-card img {
+  object-fit: cover;
+  object-position: center;
+}
+
+/* kutu standardı: istatistik, güvence, kategori ve ürün kartları aynı sınır/yarıçap/dolgu */
+.vx-hero-stats,
+.vx-assurance,
+.vx-category-card,
+.vx-product-card,
+.vx-popular-panel { border-radius: 14px !important; }
+.vx-assurance { padding: 16px 18px !important; }
+.vx-hero-stat-cell { padding: 14px 18px !important; }
+.vx-category-card { padding: 24px !important; }
+@media (max-width: 767px) {
+  .vx-assurance { padding: 14px 16px !important; }
+  .vx-hero-stat-cell { padding: 12px 14px !important; }
+  .vx-category-card { padding: 20px !important; }
+}
