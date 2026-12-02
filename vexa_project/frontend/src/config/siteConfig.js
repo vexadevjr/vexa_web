@@ -88,17 +88,18 @@ export const siteConfig = {
 
   brand: {
     name: 'Vexstar Development',
+    // Applied as CSS variables at start-up (see src/lib/brand.js) and used by Tailwind (`bg-vx-card`, ...).
     colors: {
-      bg: '#0b0a10',          // Orijinal #0e0d14'ün daha derin ve göz yormayan hali
-      bgEnd: '#0f0e17',       // Pürüzsüz alt zemin geçişi
-      surface: '#14131e',     // Sol menü ve iç paneller (aşırı morluk alınmış kadife koyu)
-      card: '#1a1826',        // Kartlar (yazıları ve ürünleri öne çıkaran dengeli ton)
-      line: '#2c283e',        // Yumuşatılmış, keskinliği azaltılmış çerçeve çizgileri
-      accent: '#7c52f0',      // Orijinal imza Vexstar moru (aynı kaldı)
-      accentHover: '#6a3fe0', // Orijinal hover moru (aynı kaldı)
-      accentSoft: '#ede7ff',  // Açık vurgu yüzeyi
-      accentText: '#c4b2ff',  // Daha okunaklı, parlak lavanta metin
-      muted: '#b4aec4',       // İkincil yazıların kontrastı iyileştirildi
+      bg: '#0e0d14',
+      bgEnd: '#13111b',
+      surface: '#171522',
+      card: '#1e1b2b',
+      line: '#363149',
+      accent: '#7c52f0',
+      accentHover: '#6a3fe0',
+      accentSoft: '#ede7ff',
+      accentText: '#bfaaff',
+      muted: '#c4bed3',
     },
   },
 
