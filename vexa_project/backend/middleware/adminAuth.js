@@ -8,9 +8,12 @@ const { verifyTotp } = require('../utils/totp')
 
 const COOKIE = 'vx_admin'
 const COOKIE_PATH = '/api/admin'
-const enabled = Boolean(config.admin.email && config.admin.password.length >= 12)
+const discordEnabled = Boolean(config.oauth.discord.id && config.oauth.discord.secret && config.adminDiscordIds.length)
+// Once Discord allowlisting is configured, it becomes the only admin login path.
+const passwordEnabled = !discordEnabled && Boolean(config.admin.email && config.admin.password.length >= 12)
+const enabled = passwordEnabled || discordEnabled
 if (!enabled) {
-  console.warn('[admin] disabled: set ADMIN_EMAIL and ADMIN_PASSWORD (at least 12 characters) to enable /admin')
+  console.warn('[admin] disabled: configure Discord OAuth + ADMIN_DISCORD_IDS (or legacy ADMIN_EMAIL / ADMIN_PASSWORD)')
 }
 
 // the admin password only exists as a bcrypt hash in memory
@@ -44,7 +47,7 @@ function recordFail(ip) {
 }
 
 async function checkCredentials({ email, password, code }, ip) {
-  if (!enabled) return false
+  if (!passwordEnabled) return false
   if (locked(ip)) return 'locked'
   const e = typeof email === 'string' ? email.trim().toLowerCase().slice(0, 254) : ''
   const p = typeof password === 'string' ? password.slice(0, 200) : ''
@@ -70,8 +73,8 @@ async function checkCredentials({ email, password, code }, ip) {
   return false
 }
 
-function issue(res) {
-  const token = jwt.sign({ aud: 'admin', sub: 'admin' }, adminSecret, {
+function issue(res, discordId = '') {
+  const token = jwt.sign({ aud: 'admin', sub: discordId ? `discord:${discordId}` : 'admin', ...(discordId ? { discordId } : {}) }, adminSecret, {
     algorithm: 'HS256',
     expiresIn: `${config.admin.sessionMinutes}m`,
   })
@@ -95,7 +98,7 @@ function requireAdmin(req, res, next) {
   const token = cookies.parse(req.headers.cookie)[COOKIE]
   if (!token) return res.status(401).json({ message: 'Oturum gerekli.' })
   try {
-    jwt.verify(token, adminSecret, { algorithms: ['HS256'], audience: 'admin' })
+    req.adminSession = jwt.verify(token, adminSecret, { algorithms: ['HS256'], audience: 'admin' })
   } catch (e) {
     return res.status(401).json({ message: 'Oturum geçersiz veya süresi dolmuş.' })
   }
@@ -106,4 +109,4 @@ function requireAdmin(req, res, next) {
   next()
 }
 
-module.exports = { enabled, checkCredentials, issue, clear, requireAdmin, requiresTotp: Boolean(config.admin.totpSecret) }
+module.exports = { enabled, passwordEnabled, discordEnabled, checkCredentials, issue, clear, requireAdmin, requiresTotp: Boolean(config.admin.totpSecret) }
