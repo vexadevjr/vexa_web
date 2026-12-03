@@ -5,7 +5,19 @@ const { text, url, internalPath, bool, arr } = require('./sanitize')
 const ICONS = ['lock', 'shield', 'clock', 'refresh']
 const SERVICE_ICONS = ['discord', 'code', 'server', 'settings']
 const MEDIA_URL = /^\/api\/media\/[a-f0-9]{24}$/
+const HEX = /^#[0-9a-fA-F]{6}$/
+const THEME_KEYS = ['bg', 'bgEnd', 'surface', 'card', 'line', 'accent', 'accentHover', 'accentSoft', 'accentText', 'muted']
+const ANN_STYLES = ['kampanya', 'bilgi', 'uyari', 'basari', 'gece', 'pembe', 'okyanus', 'altin', 'koyu', 'ozel']
+const ANN_ICONS = ['megaphone', 'flame', 'alert', 'check', 'gift', 'sparkles', 'bell', 'zap']
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null)
+const hex = (v) => {
+  const s = text(v, 7)
+  return HEX.test(s) ? s.toLowerCase() : ''
+}
+const isoDate = (v) => {
+  const d = v ? new Date(v) : null
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : ''
+}
 
 const validators = {
   faq: (v) =>
@@ -115,11 +127,41 @@ const validators = {
     if (!o) return undefined
     const link = o.link ? internalPath(o.link) || url(o.link) : ''
     if (link === null) return undefined
-    const STYLES = ['kampanya', 'bilgi', 'uyari', 'basari']
-    // optional end time: the banner counts down to it and hides itself afterwards
-    const end = o.endsAt ? new Date(o.endsAt) : null
-    const endsAt = end && !Number.isNaN(end.getTime()) ? end.toISOString() : ''
-    return { enabled: bool(o.enabled), title: text(o.title, 80), text: text(o.text, 300), link: link || '', linkText: text(o.linkText, 30), style: STYLES.includes(o.style) ? o.style : 'bilgi', endsAt }
+    return {
+      enabled: bool(o.enabled),
+      title: text(o.title, 80),
+      text: text(o.text, 300),
+      link: link || '',
+      linkText: text(o.linkText, 30),
+      style: ANN_STYLES.includes(o.style) ? o.style : 'bilgi',
+      icon: ANN_ICONS.includes(o.icon) ? o.icon : 'megaphone',
+      colorFrom: hex(o.colorFrom),
+      colorTo: hex(o.colorTo),
+      textColor: hex(o.textColor),
+      dismissible: bool(o.dismissible),
+      startsAt: isoDate(o.startsAt),
+      endsAt: isoDate(o.endsAt),
+    }
+  },
+
+  // site-wide palette: every token must be a #rrggbb colour (missing tokens fall back to the defaults in the frontend)
+  theme: (v) => {
+    const o = obj(v)
+    if (!o) return undefined
+    const out = {}
+    for (const k of THEME_KEYS) {
+      if (o[k] === undefined || o[k] === '') continue
+      const h = hex(o[k])
+      if (!h) return undefined
+      out[k] = h
+    }
+    return out
+  },
+
+  maintenance: (v) => {
+    const o = obj(v)
+    if (!o) return undefined
+    return { enabled: bool(o.enabled), title: text(o.title, 80), text: text(o.text, 400, true) }
   },
 }
 
