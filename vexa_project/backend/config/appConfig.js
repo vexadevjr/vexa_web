@@ -58,4 +58,6 @@ module.exports = Object.freeze({
     google: { id: process.env.GOOGLE_CLIENT_ID || '', secret: process.env.GOOGLE_CLIENT_SECRET || '' },
     discord: { id: process.env.DISCORD_CLIENT_ID || '', secret: process.env.DISCORD_CLIENT_SECRET || '' },
   },
+  adminDiscordIds: list(process.env.ADMIN_DISCORD_IDS),
+  discordBot: { token: process.env.DISCORD_BOT_TOKEN || '', orderChannelId: process.env.DISCORD_ORDER_CHANNEL_ID || '' },
 })
