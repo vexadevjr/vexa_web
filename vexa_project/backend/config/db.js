@@ -27,6 +27,9 @@ async function connectDb() {
   }
   try {
     await mongoose.connect(config.mongodbUri, { serverSelectionTimeoutMS: 8000 })
+    // Remove the legacy 400-day TTL index so existing visitor records are no longer auto-deleted.
+    try { await mongoose.connection.collection('visits').dropIndex('createdAt_1') } catch (indexError) { if (indexError.codeName !== 'IndexNotFound' && indexError.code !== 27 && indexError.code !== 26) console.warn('[db] legacy visit TTL index check:', indexError.message) }
+    try { await mongoose.connection.collection('visits').createIndex({ createdAt: 1 }, { name: 'createdAt_1' }) } catch (indexError) { console.warn('[db] visit history index:', indexError.message) }
     console.log('[db] MongoDB connected')
     return true
   } catch (err) {
