@@ -277,3 +277,13 @@ footer.vx-foot { position: relative; overflow: hidden; margin-top: 24px; border:
 @media (max-width: 600px) { footer.vx-foot { border-radius: 16px !important; } .vx-foot-main { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vx-foot-cta div, .vx-foot-cta div a { width: 100%; } }
 
 .vx-brandtag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgb(var(--vx-accent-text)); }
+
+
+/* Vexstar team cards: quiet ambient glow that follows the member's chosen role colour. */
+.vx-team-section { isolation: isolate; }
+.vx-team-halo { position:absolute; inset:0; pointer-events:none; background:radial-gradient(460px 240px at 90% 0%, rgba(124,82,240,.13), transparent 72%), radial-gradient(380px 220px at 0% 100%, rgba(84,75,170,.08), transparent 72%); }
+.vx-team-card { isolation:isolate; }
+.vx-team-card-glow { position:absolute; inset:-1px; z-index:-1; pointer-events:none; opacity:0; background:radial-gradient(260px 150px at 10% 50%, color-mix(in srgb, var(--team-color) 22%, transparent), transparent 75%); transition:opacity .3s ease; }
+.vx-team-card:hover .vx-team-card-glow { opacity:1; }
+.vx-team-card:hover { box-shadow:0 12px 36px color-mix(in srgb, var(--team-color) 12%, transparent); }
+@media (prefers-reduced-motion: reduce) { .vx-team-card, .vx-team-card-glow { transition:none !important; } }
