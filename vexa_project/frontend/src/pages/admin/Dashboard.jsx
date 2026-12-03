@@ -142,7 +142,7 @@ function VisitorTable({ range }) {
 
   return (
     <Card
-      title={`Ziyaretçi IP Tablosu · ${RANGE_NAME[range]}`}
+      title="Ziyaretçi IP Geçmişi · Tüm Zamanlar"
       actions={
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(q.trim()) }}>
           <input className="h-9 w-40 px-3 rounded-lg bg-vx-surface border border-vx-line text-[13px] text-white outline-none focus:border-vx-accent-text/60" placeholder="IP ara…" value={q} onChange={(e) => setQ(e.target.value)} maxLength={45} />

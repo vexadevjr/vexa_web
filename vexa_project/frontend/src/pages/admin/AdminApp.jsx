@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Megaphone, Search, Eye, EyeOff, Plus } from 'lucide-react'
+import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Search, Eye, EyeOff, Plus } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { inputCls } from '../../components/Field.jsx'
 import { AdminContext, Btn, ConfirmHost, TextField, useToast } from './ui.jsx'
@@ -40,7 +40,6 @@ const GROUPS = [
     title: 'Görünüm & İçerik',
     tabs: [
       { id: 'theme', label: 'Tema & Renkler', icon: Palette },
-      { id: 'announcement', label: 'Duyuru Bandı', icon: Megaphone },
       { id: 'portfolio', label: 'Portföy', icon: Images },
       { id: 'content', label: 'Site Ayarları', icon: FileText },
     ],
@@ -51,13 +50,12 @@ const GROUPS = [
   },
 ]
 const TABS = GROUPS.flatMap((g) => g.tabs.map((t) => ({ ...t, group: g.title })))
-const Announcement = () => <Content initial="announcement" />
-const SCREENS = { maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, announcement: Announcement, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
+const SCREENS = { maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
 
 function Login({ onDone }) {
   const [cfg, setCfg] = useState(null)
   const [form, setForm] = useState({ email: '', password: '', code: '' })
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => new URLSearchParams(window.location.search).has('discord_error') ? 'Bu Discord hesabına yönetici erişim izni verilmemiş veya giriş doğrulanamadı.' : '')
   const [busy, setBusy] = useState(false)
   const [show, setShow] = useState(false)
 
@@ -88,10 +86,13 @@ function Login({ onDone }) {
           <h1 className="mt-4 text-xl font-bold tracking-tight text-white">Yönetim Paneli</h1>
           <p className="mt-1 text-[12px] text-vx-muted">Yalnızca yetkili kişiler içindir.</p>
         </div>
-        {cfg && !cfg.enabled ? (
-          <p className="text-[13px] text-amber-300">Yönetim paneli bu sunucuda etkin değil. ADMIN_EMAIL ve ADMIN_PASSWORD ortam değişkenlerini tanımlayın.</p>
+        {cfg && !cfg.enabled && !cfg.discordEnabled ? (
+          <p className="text-[13px] text-amber-300">Yönetim paneli etkin değil. Discord yönetici izinlerini veya mevcut yönetici giriş ayarlarını yapılandırın.</p>
         ) : (
           <>
+            {cfg && cfg.discordEnabled && <button type="button" onClick={() => { window.location.assign('/api/admin/discord') }} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-vx-line bg-vx-surface font-semibold text-white transition hover:border-vx-accent-text/60 hover:bg-vx-surface/80">Discord ile Güvenli Giriş</button>}
+            {cfg && cfg.enabled && <div className="flex items-center gap-3 text-[11px] text-vx-muted"><span className="h-px flex-1 bg-vx-line" />VEYA E-POSTA İLE<span className="h-px flex-1 bg-vx-line" /></div>}
+            {cfg && cfg.enabled && <>
             <TextField label="E-posta" type="email" value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} max={254} />
             <label className="block">
               <span className="mb-1.5 block text-[12px] font-medium text-zinc-200">Şifre</span>
@@ -105,6 +106,7 @@ function Login({ onDone }) {
             <Btn type="submit" disabled={busy || !form.email || !form.password} className="h-11 w-full">
               {busy ? 'Kontrol ediliyor…' : 'Giriş Yap'}
             </Btn>
+            </>}
           </>
         )}
       </form>
