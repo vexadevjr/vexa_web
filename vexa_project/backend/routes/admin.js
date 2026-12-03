@@ -1,5 +1,7 @@
 'use strict'
 const router = require('express').Router()
+const crypto = require('crypto')
+const cookies = require('../utils/cookies')
 const Product = require('../models/Product')
 const Order = require('../models/Order')
 const Message = require('../models/Message')
@@ -24,12 +26,54 @@ const audit = require('../services/audit')
 const live = require('../utils/live')
 const Coupon = require('../models/Coupon')
 const mailer = require('../services/mailer')
+const { sendOrderDelivered } = require('../services/discordOrders')
 const cleanup = require('../services/cleanup')
 const { toCsv } = require('../utils/csv')
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store')
   next()
+})
+
+// ───────── secure Discord administrator OAuth ─────────
+const ADMIN_DISCORD_STATE = 'vx_admin_discord_state'
+const adminDiscordCallback = `${config.publicUrl}/api/admin/discord/callback`
+router.get('/discord', limiters.adminLogin, (req, res) => {
+  if (!adminAuth.discordEnabled) return res.status(404).send('Not found')
+  const state = crypto.randomBytes(32).toString('hex')
+  res.setHeader('Set-Cookie', cookies.serialize(ADMIN_DISCORD_STATE, state, { maxAge: 600, path: '/api/admin/discord', sameSite: 'Lax', secure: config.isProd, httpOnly: true }))
+  const query = new URLSearchParams({ client_id: config.oauth.discord.id, redirect_uri: adminDiscordCallback, response_type: 'code', scope: 'identify', state, prompt: 'select_account' })
+  res.redirect(`https://discord.com/oauth2/authorize?${query}`)
+})
+
+router.get('/discord/callback', limiters.adminLogin, async (req, res) => {
+  const saved = cookies.parse(req.headers.cookie)[ADMIN_DISCORD_STATE] || ''
+  res.setHeader('Set-Cookie', cookies.serialize(ADMIN_DISCORD_STATE, '', { maxAge: 0, path: '/api/admin/discord', sameSite: 'Lax', secure: config.isProd, httpOnly: true }))
+  const fail = () => res.redirect('/admin?discord_error=unauthorized')
+  try {
+    const state = typeof req.query.state === 'string' ? req.query.state : ''
+    const code = typeof req.query.code === 'string' ? req.query.code.slice(0, 2048) : ''
+    const validState = saved.length === state.length && state.length >= 32 && crypto.timingSafeEqual(Buffer.from(saved), Buffer.from(state))
+    if (!adminAuth.discordEnabled || !validState || !code || req.query.error) return fail()
+    const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ client_id: config.oauth.discord.id, client_secret: config.oauth.discord.secret, grant_type: 'authorization_code', code, redirect_uri: adminDiscordCallback }),
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!tokenResponse.ok) return fail()
+    const token = await tokenResponse.json()
+    if (!token.access_token) return fail()
+    const profileResponse = await fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(8000) })
+    if (!profileResponse.ok) return fail()
+    const profile = await profileResponse.json()
+    const discordId = String(profile.id || '')
+    if (!/^\d{17,20}$/.test(discordId) || !config.adminDiscordIds.includes(discordId)) return fail()
+    adminAuth.issue(res, discordId)
+    res.redirect('/admin')
+  } catch (err) {
+    console.error('[admin:discord-oauth]', err.message)
+    fail()
+  }
 })
 
 // ───────── session ─────────
@@ -55,7 +99,7 @@ router.post('/login', limiters.adminLogin, async (req, res, next) => {
 
 router.get('/config', (req, res) => {
   // tells the login form whether a 2FA code field is needed; reveals nothing else
-  res.json({ enabled: adminAuth.enabled, totp: adminAuth.requiresTotp })
+  res.json({ enabled: adminAuth.passwordEnabled, discordEnabled: adminAuth.discordEnabled, totp: adminAuth.requiresTotp })
 })
 
 router.post('/logout', async (req, res) => {
@@ -67,7 +111,7 @@ router.post('/logout', async (req, res) => {
 // everything below needs a valid admin session
 router.use(adminAuth.requireAdmin, limiters.admin)
 
-router.get('/me', (req, res) => res.json({ ok: true, email: config.admin.email }))
+router.get('/me', (req, res) => res.json({ ok: true, email: req.adminSession && req.adminSession.discordId ? 'Discord yöneticisi' : config.admin.email, discordId: req.adminSession && req.adminSession.discordId || '' }))
 
 // canlı akış: yönetici oturumu (çerez) ile bağlanır; sipariş / destek / yorum / müşteri olaylarını anında alır
 router.get('/events', (req, res) => live.open(req, res, { kind: 'admin' }))
@@ -232,10 +276,8 @@ router.get('/analytics', async (req, res, next) => {
 
 router.get('/visitors', async (req, res, next) => {
   try {
-    const range = rangeOf(req.query.range)
-    const since = sinceOf(range)
     const q = str(req.query.q, 45).replace(/[^0-9a-fA-F:.]/g, '')
-    const match = { createdAt: { $gte: since } }
+    const match = {}
     if (q) match.ip = { $regex: `^${esc(q)}` }
     const p = page(req)
 
@@ -728,6 +770,9 @@ router.patch('/orders/:orderNo', async (req, res, next) => {
         order.secretsPurgedAt = new Date()
       }
       await order.save()
+      if (req.body.status === 'teslim-edildi' && was !== 'teslim-edildi') {
+        try { await sendOrderDelivered(order) } catch (discordError) { console.error('[discord:orders] delivery notification failed:', discordError.message) }
+      }
       live.toUser(order.user, 'order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
       live.toAdmin('order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
       mailer.orderStatus(order)
