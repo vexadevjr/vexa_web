@@ -7,7 +7,7 @@ import { iconFor } from '../lib/categories.js'
 import { useSite } from '../context/SiteContext.jsx'
 import useProducts from '../hooks/useProducts.js'
 import { useCountUp, useDiscordStats, useStats } from '../hooks/useLive.js'
-import { priceLabel, productPath } from '../lib/format.js'
+import { formatPrice, productPath, termsOf } from '../lib/format.js'
 import { external } from '../lib/scroll.js'
 
 const nf = (n) => Number(n).toLocaleString('tr-TR')
@@ -65,7 +65,9 @@ function PackagePanel({ items, routes }) {
                 <span className="vx-mono vx-index-n">{pad(i + 1)}</span>
                 <span className="vx-index-cover">{cover ? <FitImage src={cover} alt="" className="h-full w-full" /> : <b>{(p.name || '?').slice(0, 1)}</b>}</span>
                 <span className="vx-index-main"><strong>{p.name}</strong><small>{p.subCategory || p.tagline}</small></span>
-                <span className="vx-mono vx-index-price">{priceLabel(p)}</span>
+                <span className="vx-index-price">
+                  {p.price == null ? <b>Teklif alın</b> : <>{p.priceFrom && <small>Başlangıç</small>}<b>{formatPrice(p.price)}{termsOf(p).length > 0 && <span> / ay</span>}</b></>}
+                </span>
                 <ArrowRight className="vx-index-arrow h-4 w-4" />
               </Link>
             </li>
