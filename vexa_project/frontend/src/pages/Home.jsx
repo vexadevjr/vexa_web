@@ -6,6 +6,7 @@ import WhyUs from '../components/WhyUs.jsx'
 import HomeReviews from '../components/HomeReviews.jsx'
 import Faq from '../components/Faq.jsx'
 import FinalCta from '../components/FinalCta.jsx'
+import TeamSection from '../components/TeamSection.jsx'
 import Reveal from '../components/Reveal.jsx'
 import { useSite } from '../context/SiteContext.jsx'
 
@@ -29,6 +30,7 @@ export default function Home() {
       <Reveal><PortfolioSlider /></Reveal>
       <Reveal><HowItWorks /></Reveal>
       <Reveal><WhyUs /></Reveal>
+      <Reveal><TeamSection /></Reveal>
       <Reveal><HomeReviews /></Reveal>
       <Reveal><Faq /></Reveal>
       <Reveal><FinalCta /></Reveal>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Search, Eye, EyeOff, Plus } from 'lucide-react'
+import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Search, Eye, EyeOff, Plus, UsersRound, UserCircle2 } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { inputCls } from '../../components/Field.jsx'
 import { AdminContext, Btn, ConfirmHost, TextField, useToast } from './ui.jsx'
@@ -14,6 +14,7 @@ import Theme from './Theme.jsx'
 import PortfolioAdmin from './PortfolioAdmin.jsx'
 import Tickets from './Tickets.jsx'
 import Maintenance from './Maintenance.jsx'
+import TeamAdmin from './TeamAdmin.jsx'
 import { Orders, Reviews, Customers } from './Lists.jsx'
 import logo from '../../assets/vexstar-logo.png'
 import '../../styles/vx-admin.css'
@@ -42,6 +43,7 @@ const GROUPS = [
       { id: 'theme', label: 'Tema & Renkler', icon: Palette },
       { id: 'portfolio', label: 'Portföy', icon: Images },
       { id: 'content', label: 'Site Ayarları', icon: FileText },
+      { id: 'team', label: 'Ekibimiz', icon: UsersRound },
     ],
   },
   {
@@ -50,7 +52,7 @@ const GROUPS = [
   },
 ]
 const TABS = GROUPS.flatMap((g) => g.tabs.map((t) => ({ ...t, group: g.title })))
-const SCREENS = { maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
+const SCREENS = { team: TeamAdmin, maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
 
 function Login({ onDone }) {
   const [cfg, setCfg] = useState(null)
@@ -80,18 +82,20 @@ function Login({ onDone }) {
 
   return (
     <div className="vx-admin-login grid min-h-screen place-items-center p-4">
-      <form onSubmit={submit} className="vx-pop w-full max-w-[400px] space-y-5 rounded-3xl border border-vx-line bg-vx-card p-8 shadow-2xl" autoComplete="off">
+      <form onSubmit={submit} className="vx-pop relative w-full max-w-[430px] space-y-5 overflow-hidden rounded-3xl border border-vx-line bg-vx-card p-7 shadow-2xl sm:p-9" autoComplete="off">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 via-violet-300 to-indigo-500" />
         <div className="flex flex-col items-center">
-          <span className="grid h-20 w-20 place-items-center rounded-2xl border border-vx-line bg-vx-surface"><img src={logo} alt="" className="h-auto w-12" /></span>
+          <span className="grid h-20 w-20 place-items-center rounded-2xl border border-vx-accent/30 bg-vx-surface shadow-[0_0_36px_rgba(124,82,240,.16)]"><img src={logo} alt="" className="h-auto w-12" /></span>
           <h1 className="mt-4 text-xl font-bold tracking-tight text-white">Yönetim Paneli</h1>
-          <p className="mt-1 text-[12px] text-vx-muted">Yalnızca yetkili kişiler içindir.</p>
+          <p className="mt-1 text-[12px] text-vx-muted">Yalnızca izin verilen Discord hesapları içindir.</p>
         </div>
+        {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[13px] text-rose-300">{error}</p>}
         {cfg && !cfg.enabled && !cfg.discordEnabled ? (
           <p className="text-[13px] text-amber-300">Yönetim paneli etkin değil. Discord yönetici izinlerini veya mevcut yönetici giriş ayarlarını yapılandırın.</p>
         ) : (
           <>
-            {cfg && cfg.discordEnabled && <button type="button" onClick={() => { window.location.assign('/api/admin/discord') }} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-vx-line bg-vx-surface font-semibold text-white transition hover:border-vx-accent-text/60 hover:bg-vx-surface/80">Discord ile Güvenli Giriş</button>}
-            {cfg && cfg.enabled && <div className="flex items-center gap-3 text-[11px] text-vx-muted"><span className="h-px flex-1 bg-vx-line" />VEYA E-POSTA İLE<span className="h-px flex-1 bg-vx-line" /></div>}
+            {cfg && cfg.discordEnabled && <button type="button" onClick={() => { window.location.assign('/api/admin/discord') }} className="group flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-[#5865F2]/50 bg-[#5865F2] font-bold text-white shadow-lg shadow-[#5865F2]/15 transition hover:-translate-y-0.5 hover:bg-[#4752C4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b95ff]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M19.7 5.1A18.2 18.2 0 0 0 15.2 3.7l-.6 1.2a16.8 16.8 0 0 0-5.2 0l-.6-1.2a18.2 18.2 0 0 0-4.5 1.4C1.5 9.3.7 13.4 1.1 17.4a18.3 18.3 0 0 0 5.5 2.8l1.2-2a11.8 11.8 0 0 1-1.9-.9l.5-.4a13 13 0 0 0 11.2 0l.5.4a11.8 11.8 0 0 1-1.9.9l1.2 2a18.3 18.3 0 0 0 5.5-2.8c.5-4.7-.8-8.8-3.2-12.3ZM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>Discord ile Giriş Yap <span className="ml-1 text-white/70 transition group-hover:translate-x-0.5">→</span></button>}
+            {cfg && cfg.enabled && cfg.discordEnabled && <div className="flex items-center gap-3 text-[11px] text-vx-muted"><span className="h-px flex-1 bg-vx-line" />VEYA E-POSTA İLE<span className="h-px flex-1 bg-vx-line" /></div>}
             {cfg && cfg.enabled && <>
             <TextField label="E-posta" type="email" value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} max={254} />
             <label className="block">
@@ -102,7 +106,6 @@ function Login({ onDone }) {
               </span>
             </label>
             {cfg && cfg.totp && <TextField label="Doğrulama kodu (6 haneli)" value={form.code} onChange={(v) => setForm((f) => ({ ...f, code: v.replace(/\D/g, '') }))} max={6} placeholder="123456" />}
-            {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[13px] text-rose-300">{error}</p>}
             <Btn type="submit" disabled={busy || !form.email || !form.password} className="h-11 w-full">
               {busy ? 'Kontrol ediliyor…' : 'Giriş Yap'}
             </Btn>
@@ -122,6 +125,8 @@ export default function AdminApp() {
   const [counts, setCounts] = useState({})
   const [focus, setFocus] = useState('')
   const [email, setEmail] = useState('')
+  const [discordProfile, setDiscordProfile] = useState(null)
+  const applyIdentity = useCallback((r) => { setEmail((r && r.email) || ''); setDiscordProfile((r && r.discord) || null) }, [])
   const [events, setEvents] = useState({ order: 0, ticket: 0, review: 0, user: 0 })
   const [toast, push] = useToast()
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('vx_admin_theme') === 'light' ? 'light' : 'dark' } catch (e) { return 'dark' } })
@@ -137,8 +142,8 @@ export default function AdminApp() {
   }, [])
 
   useEffect(() => {
-    admin.me().then((r) => { setEmail((r && r.email) || ''); setPhase('in') }).catch(() => setPhase('login'))
-  }, [])
+    admin.me().then((r) => { applyIdentity(r); setPhase('in') }).catch(() => setPhase('login'))
+  }, [applyIdentity])
 
   const authLost = useCallback(() => setPhase('login'), [])
   const refreshCounts = useCallback(() => {
@@ -236,7 +241,7 @@ export default function AdminApp() {
   )
 
   if (phase === 'checking') return <div className="grid min-h-screen place-items-center text-sm text-vx-muted">Yükleniyor…</div>
-  if (phase === 'login') return <Login onDone={() => { admin.me().then((r) => setEmail((r && r.email) || '')).catch(() => {}); setPhase('in') }} />
+  if (phase === 'login') return <Login onDone={() => { admin.me().then(applyIdentity).catch(() => {}); setPhase('in') }} />
 
   const Screen = SCREENS[tab] || Dashboard
   const current = TABS.find((t) => t.id === tab) || TABS[0]
@@ -288,8 +293,14 @@ export default function AdminApp() {
           </nav>
           <div className="space-y-3 border-t border-vx-line p-4">
             <div className="rounded-xl border border-vx-line bg-vx-card px-3 py-2.5">
-              <div className="truncate text-[12px] font-semibold text-white">{email || 'Yönetici'}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-vx-muted"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> Oturum 2 saat geçerli</div>
+              <div className="flex items-center gap-2.5">
+                {discordProfile?.avatarUrl ? <img src={discordProfile.avatarUrl} alt="" className="h-9 w-9 rounded-full border border-vx-line object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-full bg-vx-accent/15 text-vx-accent-text"><UserCircle2 className="h-5 w-5" /></span>}
+                <div className="min-w-0">
+                  <div className="truncate text-[12px] font-semibold text-white">{discordProfile?.globalName || discordProfile?.username || email || 'Yönetici'}</div>
+                  <div className="truncate text-[10px] text-vx-muted">{discordProfile ? `@${discordProfile.username} · ${discordProfile.id}` : email}</div>
+                </div>
+              </div>
+              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-vx-muted"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> Discord yönetici oturumu · 2 saat</div>
             </div>
             <Btn variant="ghost" onClick={logout} className="w-full">
               <LogOut className="h-4 w-4" /> Çıkış Yap
