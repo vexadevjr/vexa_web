@@ -1,14 +1,22 @@
-import { useState } from 'react'
-import { ArrowUp, ArrowDown, Trash2, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ArrowUp, ArrowDown, Trash2, Plus, Download, Upload } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { siteConfig } from '../../config/siteConfig.js'
-import AnnouncementBanner from '../../components/AnnouncementBanner.jsx'
-import { Card, Btn, Empty, TextField, AreaField, SelectField, CheckField, useAdmin, useLoad, useToast, confirmDo } from './ui.jsx'
+import AnnouncementPill, { ANN_ICON_OPTIONS, ANN_PRESETS, annColors } from '../../components/AnnouncementBanner.jsx'
+import { Card, Btn, Empty, TextField, AreaField, SelectField, CheckField, ColorField, useAdmin, useLoad, useToast, confirmDo } from './ui.jsx'
 
 const ICON_OPTS = [['lock', 'Kilit'], ['shield', 'Kalkan'], ['clock', 'Saat'], ['refresh', 'Yenile']]
 const SERVICE_ICONS = [['discord', 'Discord'], ['code', 'Kod'], ['server', 'Sunucu'], ['settings', 'Ayarlar']]
 
+const ANN_BLANK = { enabled: false, title: '', text: '', link: '', linkText: '', style: 'bilgi', icon: 'megaphone', colorFrom: '#7c52f0', colorTo: '#4f46e5', textColor: '', dismissible: false, startsAt: '', endsAt: '' }
+
 const SECTIONS = [
+  { key: 'announcement', label: 'Duyuru Bandı', kind: 'announcement', blank: ANN_BLANK },
+  { key: 'maintenance', label: 'Bakım Modu', kind: 'object', hint: 'Açıkken ziyaretçiler yalnızca bakım sayfasını görür; yönetim paneli (/admin) her zaman açık kalır. Yalnızca arayüzü kapatır, API çalışmaya devam eder.', blank: { enabled: false, title: 'Bakımdayız', text: 'Sitemizi geliştiriyoruz. Kısa süre içinde tekrar yayında olacağız.' }, fields: [
+    { k: 'enabled', t: 'bool', l: 'Bakım modunu aç (siteyi ziyaretçilere kapat)' },
+    { k: 'title', l: 'Başlık', max: 80 },
+    { k: 'text', l: 'Mesaj', t: 'area', max: 400 },
+  ] },
   { key: 'legal', label: 'Yasal Bilgiler', kind: 'object', hint: 'KVKK Aydınlatma Metni, Mesafeli Satış Sözleşmesi, Gizlilik ve Çerez sayfalarında “veri sorumlusu / satıcı” olarak görünür. Gerçek işletme bilgilerinizi girin; boş bırakılan satırlar gösterilmez.', fields: [
     { k: 'unvan', l: 'Ticari unvan / ad soyad', max: 150 },
     { k: 'yetkili', l: 'Yetkili kişi', max: 100 },
@@ -19,15 +27,6 @@ const SECTIONS = [
     { k: 'eposta', l: 'Hukuki bildirimler e-postası', max: 120 },
     { k: 'telefon', l: 'Telefon', max: 40 },
     { k: 'kep', l: 'KEP adresi (varsa)', max: 120 },
-  ] },
-  { key: 'announcement', label: 'Duyuru Bandı', kind: 'object', hint: 'Sitenin en üstünde görünen duyuru bandı. Kampanya veya bakım duyurusu için kullanın.', blank: { enabled: false, title: '', text: '', link: '', linkText: '', style: 'bilgi' }, fields: [
-    { k: 'enabled', t: 'bool', l: 'Sitede göster' },
-    { k: 'style', t: 'select', l: 'Görünüm', options: [['kampanya', 'Kampanya (turuncu-pembe)'], ['bilgi', 'Bilgi (mor-mavi)'], ['uyari', 'Uyarı (sarı)'], ['basari', 'Yeni / Başarı (yeşil)']] },
-    { k: 'title', l: 'Başlık (kalın, dikkat çekici)', max: 80 },
-    { k: 'text', l: 'Duyuru metni', max: 300 },
-    { k: 'link', l: 'Bağlantı (isteğe bağlı: /iletisim veya https://...)', max: 300 },
-    { k: 'linkText', l: 'Buton yazısı (örn. Fırsatı Gör)', max: 30 },
-    { k: 'endsAt', t: 'datetime', l: 'Bitiş tarihi (isteğe bağlı) — geri sayım gösterir, süre dolunca duyuru kendiliğinden kalkar' },
   ] },
   { key: 'contact', label: 'İletişim Bilgileri', kind: 'object', hint: 'İletişim sayfası ve alt bilgide görünür.', fields: [
     { k: 'email', l: 'E-posta', max: 120 },
@@ -98,7 +97,7 @@ function FieldInput({ f, value, onChange }) {
     return (
       <div>
         <TextField label={f.l} type="datetime-local" value={toLocalInput(value)} onChange={(v) => onChange(v ? new Date(v).toISOString() : '')} />
-        {value && <button type="button" onClick={() => onChange('')} className="mt-1.5 text-[12px] text-vx-accent-soft hover:text-white">Bitiş tarihini kaldır</button>}
+        {value && <button type="button" onClick={() => onChange('')} className="mt-1.5 text-[12px] text-vx-accent-soft hover:text-white">Tarihi kaldır</button>}
       </div>
     )
   }
@@ -138,7 +137,6 @@ function SectionEditor({ section, initial, onSaved, onReset }) {
     }
   }
   async function reset() {
-    if (!confirmDo('Bu bölüm varsayılan içeriğe döndürülsün mü? Yaptığınız değişiklikler silinir.')) return
     try {
       await admin.resetContent(section.key)
       onReset()
@@ -146,6 +144,7 @@ function SectionEditor({ section, initial, onSaved, onReset }) {
       push(e.message, 'err')
     }
   }
+  const askReset = () => confirmDo('Bu bölüm varsayılan içeriğe döndürülsün mü?\nYaptığınız değişiklikler silinir.') && reset()
 
   return (
     <Card
@@ -153,23 +152,17 @@ function SectionEditor({ section, initial, onSaved, onReset }) {
       actions={
         <>
           {isList && <Btn variant="ghost" onClick={() => setValue((l) => [...l, ...withKeys([clone(section.blank)])])}><Plus className="w-4 h-4" /> Ekle</Btn>}
-          <Btn variant="ghost" onClick={reset}>Varsayılana dön</Btn>
+          <Btn variant="ghost" onClick={askReset}>Varsayılana dön</Btn>
           <Btn onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</Btn>
         </>
       }
     >
       {toast}
       {section.hint && <p className="mb-4 text-[12px] text-vx-muted">{section.hint}</p>}
-      {section.key === 'announcement' && (
-        <div className="mb-5">
-          <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-vx-muted">Canlı önizleme</div>
-          <div className="flex items-center justify-center h-[68px] px-4 rounded-xl border border-vx-line bg-vx-bg/85"><AnnouncementBanner data={value} className="w-full max-w-[640px]" /></div>
-        </div>
-      )}
       {!isList && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {section.fields.map((f) => (
-            <div key={f.k} className={f.t === 'area' ? 'sm:col-span-2' : ''}>
+            <div key={f.k} className={f.t === 'area' || f.t === 'bool' ? 'sm:col-span-2' : ''}>
               <FieldInput f={f} value={value[f.k]} onChange={(v) => setValue((o) => ({ ...o, [f.k]: v }))} />
             </div>
           ))}
@@ -203,23 +196,194 @@ function SectionEditor({ section, initial, onSaved, onReset }) {
   )
 }
 
-export default function Content() {
+// Announcement banner: ready-made looks, free two-colour gradients, icon, schedule, live desktop + mobile preview.
+function AnnouncementEditor({ initial, onSaved, onReset }) {
+  const [v, setV] = useState(() => ({ ...ANN_BLANK, ...initial }))
+  const [busy, setBusy] = useState(false)
+  const [toast, push] = useToast()
+  const set = (k) => (x) => setV((o) => ({ ...o, [k]: x }))
+  const pv = v.title || v.text ? v : { ...v, text: 'Duyuru metni burada görünür.' }
+
+  function pickCustom() {
+    if (v.style === 'ozel') return
+    const c = annColors(v)
+    setV((o) => ({ ...o, style: 'ozel', colorFrom: c[0], colorTo: c[c.length - 1] }))
+  }
+  async function save() {
+    setBusy(true)
+    try {
+      await admin.saveContent('announcement', v)
+      push('Kaydedildi. Duyuru sitede yayında.')
+      onSaved()
+    } catch (e) {
+      push(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function reset() {
+    try {
+      await admin.resetContent('announcement')
+      onReset()
+    } catch (e) {
+      push(e.message, 'err')
+    }
+  }
+  const tile = (on) => `rounded-xl border bg-vx-surface p-2 text-left transition-colors ${on ? 'border-vx-accent-text ring-1 ring-vx-accent' : 'border-vx-line hover:border-vx-accent-text/50'}`
+
+  return (
+    <Card
+      title="Duyuru Bandı"
+      subtitle="Sitenin üst çubuğunda görünür. Kampanya, bakım veya yenilik duyurusu için kullanın."
+      actions={
+        <>
+          <Btn variant="ghost" onClick={() => confirmDo('Duyuru varsayılana döndürülsün mü?\nYaptığınız değişiklikler silinir.') && reset()}>Sıfırla</Btn>
+          <Btn onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</Btn>
+        </>
+      }
+    >
+      {toast}
+      <div className="mb-6 space-y-3 rounded-xl border border-vx-line bg-vx-bg/70 p-4">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-vx-muted">Canlı önizleme</div>
+        <AnnouncementPill data={pv} preview className="w-full max-w-[720px]" />
+        <AnnouncementPill data={pv} preview className="w-full max-w-[340px]" />
+      </div>
+
+      <div className="flex flex-wrap gap-x-8 gap-y-3">
+        <CheckField label="Sitede göster" checked={v.enabled} onChange={set('enabled')} />
+        <CheckField label="Ziyaretçi kapatabilsin" checked={v.dismissible} onChange={set('dismissible')} />
+      </div>
+
+      <h3 className="mb-2 mt-6 text-[12px] font-bold uppercase tracking-[0.14em] text-vx-accent-text">Görünüm</h3>
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+        {Object.entries(ANN_PRESETS).map(([k, p]) => (
+          <button key={k} type="button" aria-pressed={v.style === k} onClick={() => set('style')(k)} className={tile(v.style === k)}>
+            <span className="block h-7 rounded-lg" style={{ background: `linear-gradient(100deg, ${p.c.join(', ')})` }} />
+            <span className="mt-1.5 block text-[12px] font-semibold text-white">{p.label}</span>
+          </button>
+        ))}
+        <button type="button" aria-pressed={v.style === 'ozel'} onClick={pickCustom} className={tile(v.style === 'ozel')}>
+          <span className="block h-7 rounded-lg" style={{ background: `linear-gradient(100deg, ${v.colorFrom || '#7c52f0'}, ${v.colorTo || v.colorFrom || '#4f46e5'})` }} />
+          <span className="mt-1.5 block text-[12px] font-semibold text-white">Özgür renk</span>
+        </button>
+      </div>
+      {v.style === 'ozel' && (
+        <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-vx-line bg-vx-surface p-4 sm:grid-cols-3">
+          <ColorField label="Başlangıç rengi" value={v.colorFrom} onChange={set('colorFrom')} />
+          <ColorField label="Bitiş rengi" value={v.colorTo} onChange={set('colorTo')} hint="Aynı renk seçerseniz düz renk olur." />
+          <ColorField label="Yazı rengi" value={v.textColor} onChange={set('textColor')} clearable hint="Boş bırakırsanız otomatik seçilir." />
+        </div>
+      )}
+
+      <h3 className="mb-2 mt-6 text-[12px] font-bold uppercase tracking-[0.14em] text-vx-accent-text">İçerik</h3>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <TextField label="Başlık (kalın, dikkat çekici)" value={v.title} onChange={set('title')} max={80} />
+        <SelectField label="Simge" value={v.icon} onChange={set('icon')} options={ANN_ICON_OPTIONS} />
+        <div className="sm:col-span-2"><TextField label="Duyuru metni" value={v.text} onChange={set('text')} max={300} /></div>
+        <TextField label="Bağlantı (isteğe bağlı: /iletisim veya https://...)" value={v.link} onChange={set('link')} max={300} />
+        <TextField label="Buton yazısı (örn. Fırsatı Gör)" value={v.linkText} onChange={set('linkText')} max={30} />
+      </div>
+
+      <h3 className="mb-2 mt-6 text-[12px] font-bold uppercase tracking-[0.14em] text-vx-accent-text">Zamanlama</h3>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <FieldInput f={{ t: 'datetime', l: 'Başlangıç (isteğe bağlı) — bu tarihte kendiliğinden yayınlanır' }} value={v.startsAt} onChange={set('startsAt')} />
+        <FieldInput f={{ t: 'datetime', l: 'Bitiş (isteğe bağlı) — geri sayım gösterir, süre dolunca kalkar' }} value={v.endsAt} onChange={set('endsAt')} />
+      </div>
+    </Card>
+  )
+}
+
+// Download / restore every editable content block (JSON)
+function BackupCard({ data, push, onDone }) {
+  const input = useRef(null)
+  const [pending, setPending] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  function exportJson() {
+    const body = JSON.stringify({ app: 'vexstar', version: 1, exportedAt: new Date().toISOString(), content: data.content }, null, 2)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
+    a.download = `vexstar-icerik-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+    push('Yedek indirildi.')
+  }
+  async function pick(e) {
+    const f = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!f) return
+    if (f.size > 2000000) return push('Dosya çok büyük (en fazla 2 MB).', 'err')
+    try {
+      const j = JSON.parse(await f.text())
+      if (!j || j.app !== 'vexstar' || !j.content || typeof j.content !== 'object') throw new Error('format')
+      const keys = Object.keys(j.content).filter((k) => data.keys.includes(k))
+      if (!keys.length) throw new Error('empty')
+      setPending({ content: j.content, keys })
+    } catch (err) {
+      push('Geçersiz yedek dosyası.', 'err')
+    }
+  }
+  async function restore() {
+    setBusy(true)
+    const failed = []
+    for (const k of pending.keys) {
+      try {
+        await admin.saveContent(k, pending.content[k])
+      } catch (err) {
+        failed.push(k)
+      }
+    }
+    setBusy(false)
+    push(failed.length ? `Tamamlandı; yüklenemeyen bölümler: ${failed.join(', ')}` : `${pending.keys.length} bölüm geri yüklendi.`, failed.length ? 'err' : 'ok')
+    setPending(null)
+    onDone()
+  }
+
+  return (
+    <Card title="İçerik Yedeği" subtitle="Duyuru, tema, SSS, portföy, yasal bilgiler ve diğer tüm düzenlenebilir içerikler.">
+      <div className="flex flex-wrap gap-3">
+        <Btn variant="ghost" onClick={exportJson}><Download className="h-4 w-4" /> Yedeği indir (JSON)</Btn>
+        <Btn variant="ghost" onClick={() => input.current && input.current.click()}><Upload className="h-4 w-4" /> Yedekten geri yükle</Btn>
+        <input ref={input} type="file" accept="application/json,.json" hidden onChange={pick} />
+      </div>
+      {pending && (
+        <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+          <p className="text-[13px] text-amber-100">Dosyada <b>{pending.keys.length}</b> bölüm bulundu: {pending.keys.join(', ')}. Geri yüklerseniz bu bölümlerin mevcut içeriği üzerine yazılır.</p>
+          <div className="mt-3 flex gap-3">
+            <Btn onClick={() => confirmDo('Yedek geri yüklensin mi?\nMevcut içerik üzerine yazılır; bu işlem geri alınamaz.') && restore()} disabled={busy}>{busy ? 'Yükleniyor…' : 'Geri yükle'}</Btn>
+            <Btn variant="ghost" onClick={() => setPending(null)} disabled={busy}>Vazgeç</Btn>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+export default function Content({ initial }) {
   const { focus } = useAdmin()
-  const [active, setActive] = useState(SECTIONS.some((x) => x.key === focus) ? focus : SECTIONS[0].key)
+  const start = initial || focus
+  const [active, setActive] = useState(SECTIONS.some((x) => x.key === start) ? start : SECTIONS[0].key)
   const { data, error, reload } = useLoad(() => admin.content(), [])
-  const [version, setVersion] = useState(0) // remounts an editor after a reset
+  const [version, setVersion] = useState(0) // remounts an editor after a reset / restore
+  const [toast, push] = useToast()
   const section = SECTIONS.find((s) => s.key === active)
 
   const initialFor = (s) => {
     const saved = data && data.content[s.key]
     if (saved !== undefined) return saved
-    const def = siteConfig[s.key]
-    if (s.key === 'announcement') return s.blank
-    return def
+    if (s.kind !== 'list' && s.blank) return s.blank
+    return siteConfig[s.key]
+  }
+  const afterReset = async () => {
+    await reload()
+    setVersion((n) => n + 1)
   }
 
   return (
     <div className="space-y-6">
+      {toast}
       <div className="flex flex-wrap gap-2">
         {SECTIONS.map((s) => (
           <Btn key={s.key} variant={active === s.key ? 'primary' : 'ghost'} onClick={() => setActive(s.key)}>{s.label}</Btn>
@@ -227,19 +391,10 @@ export default function Content() {
       </div>
       {error && <p className="text-[13px] text-rose-400">{error}</p>}
       {!data && !error && <Empty>Yükleniyor…</Empty>}
-      {data && (
-        <SectionEditor
-          key={`${active}-${version}`}
-          section={section}
-          initial={initialFor(section)}
-          onSaved={reload}
-          onReset={async () => {
-            await reload()
-            setVersion((v) => v + 1)
-          }}
-        />
-      )}
-      <p className="text-[12px] text-zinc-400">Ürünler, kategoriler ve fiyatlar için “Ürünler & Fiyatlar” sekmesini kullanın. Hero metinleri ve renkler <code>frontend/src/config/siteConfig.js</code> dosyasındadır.</p>
+      {data && section.kind === 'announcement' && <AnnouncementEditor key={`${active}-${version}`} initial={initialFor(section)} onSaved={reload} onReset={afterReset} />}
+      {data && section.kind !== 'announcement' && <SectionEditor key={`${active}-${version}`} section={section} initial={initialFor(section)} onSaved={reload} onReset={afterReset} />}
+      {data && <BackupCard data={data} push={push} onDone={afterReset} />}
+      <p className="text-[12px] text-zinc-400">Ürünler, kategoriler ve fiyatlar için “Ürünler & Fiyatlar”, site renkleri için “Tema & Renkler” sekmesini kullanın. Hero metinleri <code>frontend/src/config/siteConfig.js</code> dosyasındadır.</p>
     </div>
   )
 }

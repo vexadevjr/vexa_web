@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText } from 'lucide-react'
+import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Megaphone, Search, Eye, EyeOff, Plus } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
-import { AdminContext, Btn, TextField, Card, useToast } from './ui.jsx'
+import { inputCls } from '../../components/Field.jsx'
+import { AdminContext, Btn, ConfirmHost, TextField, useToast } from './ui.jsx'
 import { liveAdmin } from '../../lib/live.js'
+import CommandPalette from './CommandPalette.jsx'
 import Dashboard from './Dashboard.jsx'
 import Products from './Products.jsx'
 import Discounts from './Discounts.jsx'
 import AuditLog from './AuditLog.jsx'
 import Content from './Content.jsx'
+import Theme from './Theme.jsx'
 import PortfolioAdmin from './PortfolioAdmin.jsx'
 import Tickets from './Tickets.jsx'
 import Maintenance from './Maintenance.jsx'
 import { Orders, Reviews, Customers } from './Lists.jsx'
 import logo from '../../assets/vexstar-logo.png'
+import '../../styles/vx-admin.css'
 
 const GROUPS = [
   { title: 'Genel', tabs: [{ id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard }] },
@@ -33,25 +37,29 @@ const GROUPS = [
     ],
   },
   {
-    title: 'Güvenlik',
-    tabs: [{ id: 'audit', label: 'İşlem Kayıtları', icon: ScrollText }, { id: 'maintenance', label: 'Bakım & Dışa Aktarma', icon: HardDrive }],
-  },
-  {
-    title: 'İçerik',
+    title: 'Görünüm & İçerik',
     tabs: [
+      { id: 'theme', label: 'Tema & Renkler', icon: Palette },
+      { id: 'announcement', label: 'Duyuru Bandı', icon: Megaphone },
       { id: 'portfolio', label: 'Portföy', icon: Images },
       { id: 'content', label: 'Site Ayarları', icon: FileText },
     ],
   },
+  {
+    title: 'Güvenlik',
+    tabs: [{ id: 'audit', label: 'İşlem Kayıtları', icon: ScrollText }, { id: 'maintenance', label: 'Bakım & Dışa Aktarma', icon: HardDrive }],
+  },
 ]
-const TABS = GROUPS.flatMap((g) => g.tabs)
-const SCREENS = { maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
+const TABS = GROUPS.flatMap((g) => g.tabs.map((t) => ({ ...t, group: g.title })))
+const Announcement = () => <Content initial="announcement" />
+const SCREENS = { maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, announcement: Announcement, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
 
 function Login({ onDone }) {
   const [cfg, setCfg] = useState(null)
   const [form, setForm] = useState({ email: '', password: '', code: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [show, setShow] = useState(false)
 
   useEffect(() => {
     admin.config().then(setCfg).catch(() => setCfg({ enabled: true, totp: false }))
@@ -73,26 +81,28 @@ function Login({ onDone }) {
   }
 
   return (
-    <div className="min-h-screen grid place-items-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm p-8 rounded-2xl bg-vx-card border border-vx-line space-y-5" autoComplete="off">
+    <div className="vx-admin-login grid min-h-screen place-items-center p-4">
+      <form onSubmit={submit} className="vx-pop w-full max-w-[400px] space-y-5 rounded-3xl border border-vx-line bg-vx-card p-8 shadow-2xl" autoComplete="off">
         <div className="flex flex-col items-center">
-          <img src={logo} alt="" className="w-16 h-auto" />
-          <h1 className="mt-3 text-lg font-semibold text-white">Yönetim Paneli</h1>
-          <p className="text-[12px] text-vx-muted">Yalnızca yetkili kişiler içindir.</p>
+          <span className="grid h-20 w-20 place-items-center rounded-2xl border border-vx-line bg-vx-surface"><img src={logo} alt="" className="h-auto w-12" /></span>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-white">Yönetim Paneli</h1>
+          <p className="mt-1 text-[12px] text-vx-muted">Yalnızca yetkili kişiler içindir.</p>
         </div>
         {cfg && !cfg.enabled ? (
           <p className="text-[13px] text-amber-300">Yönetim paneli bu sunucuda etkin değil. ADMIN_EMAIL ve ADMIN_PASSWORD ortam değişkenlerini tanımlayın.</p>
         ) : (
           <>
             <TextField label="E-posta" type="email" value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} max={254} />
-            <TextField label="Şifre" type="password" value={form.password} onChange={(v) => setForm((f) => ({ ...f, password: v }))} max={200} />
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-zinc-200">Şifre</span>
+              <span className="relative block">
+                <input className={`${inputCls} pr-12`} type={show ? 'text' : 'password'} value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} maxLength={200} />
+                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'} className="absolute right-3 top-1/2 -translate-y-1/2 text-vx-muted hover:text-white">{show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button>
+              </span>
+            </label>
             {cfg && cfg.totp && <TextField label="Doğrulama kodu (6 haneli)" value={form.code} onChange={(v) => setForm((f) => ({ ...f, code: v.replace(/\D/g, '') }))} max={6} placeholder="123456" />}
-            {error && (
-              <p role="alert" className="text-[13px] text-rose-400">
-                {error}
-              </p>
-            )}
-            <Btn type="submit" disabled={busy || !form.email || !form.password} className="w-full h-11">
+            {error && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[13px] text-rose-300">{error}</p>}
+            <Btn type="submit" disabled={busy || !form.email || !form.password} className="h-11 w-full">
               {busy ? 'Kontrol ediliyor…' : 'Giriş Yap'}
             </Btn>
           </>
@@ -106,12 +116,14 @@ export default function AdminApp() {
   const [phase, setPhase] = useState('checking') // checking | login | in
   const [tab, setTab] = useState(() => (TABS.some((t) => `#${t.id}` === window.location.hash) ? window.location.hash.slice(1) : 'dashboard'))
   const [menu, setMenu] = useState(false)
+  const [palette, setPalette] = useState(false)
   const [counts, setCounts] = useState({})
   const [focus, setFocus] = useState('')
+  const [email, setEmail] = useState('')
   const [events, setEvents] = useState({ order: 0, ticket: 0, review: 0, user: 0 })
   const [toast, push] = useToast()
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('vx_admin_theme') === 'light' ? 'light' : 'dark' } catch (e) { return 'dark' } })
-  const toggleTheme = () => setTheme((t) => { const n = t === 'light' ? 'dark' : 'light'; try { localStorage.setItem('vx_admin_theme', n) } catch (e) { /* depolama yok */ } return n })
+  const toggleTheme = useCallback(() => setTheme((t) => { const n = t === 'light' ? 'dark' : 'light'; try { localStorage.setItem('vx_admin_theme', n) } catch (e) { /* depolama yok */ } return n }), [])
 
   useEffect(() => {
     document.title = 'Yönetim · Vexstar'
@@ -123,7 +135,7 @@ export default function AdminApp() {
   }, [])
 
   useEffect(() => {
-    admin.me().then(() => setPhase('in')).catch(() => setPhase('login'))
+    admin.me().then((r) => { setEmail((r && r.email) || ''); setPhase('in') }).catch(() => setPhase('login'))
   }, [])
 
   const authLost = useCallback(() => setPhase('login'), [])
@@ -136,6 +148,19 @@ export default function AdminApp() {
     const id = setInterval(refreshCounts, 60000)
     return () => clearInterval(id)
   }, [phase, refreshCounts])
+
+  // Ctrl/⌘ + K opens the quick-jump palette
+  useEffect(() => {
+    if (phase !== 'in') return undefined
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPalette((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase])
 
   // Anlık güncelleme: sunucudan olay gelince açık ekranlar F5 olmadan yenilenir, yeni olay için bildirim çıkar
   useEffect(() => {
@@ -177,87 +202,120 @@ export default function AdminApp() {
     document.title = `${n > 0 ? `(${n}) ` : ''}Yönetim · Vexstar`
   }, [counts])
 
-  const ctx = useMemo(() => ({ authLost, refreshCounts, counts, events, focus, goTo: (id, f = '') => go(id, f) }), [authLost, refreshCounts, counts, events, focus]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  function go(id, f = '') {
+  const go = useCallback((id, f = '') => {
     setFocus(f)
     setTab(id)
     setMenu(false)
     window.history.replaceState(null, '', `#${id}`)
     window.scrollTo(0, 0)
-  }
+  }, [])
 
-  async function logout() {
+  const logout = useCallback(async () => {
     try {
       await admin.logout()
     } catch (e) {
       /* session cookie is cleared server-side; ignore network errors */
     }
     setPhase('login')
-  }
+  }, [])
 
-  if (phase === 'checking') return <div className="min-h-screen grid place-items-center text-vx-muted text-sm">Yükleniyor…</div>
-  if (phase === 'login') return <Login onDone={() => setPhase('in')} />
+  const ctx = useMemo(() => ({ authLost, refreshCounts, counts, events, focus, goTo: go }), [authLost, refreshCounts, counts, events, focus, go])
+
+  const paletteItems = useMemo(
+    () => [
+      ...TABS.map((t) => ({ id: t.id, label: t.label, hint: t.group, icon: t.icon, run: () => go(t.id) })),
+      { id: 'a-product', label: 'Yeni ürün ekle', hint: 'İşlem', icon: Plus, run: () => go('products', 'new') },
+      { id: 'a-project', label: 'Yeni portföy projesi', hint: 'İşlem', icon: Plus, run: () => go('portfolio', 'new') },
+      { id: 'a-site', label: 'Siteyi aç', hint: 'İşlem', icon: ExternalLink, run: () => window.open('/', '_blank', 'noopener') },
+      { id: 'a-theme', label: 'Panel temasını değiştir (açık / koyu)', hint: 'İşlem', icon: theme === 'light' ? Moon : Sun, run: toggleTheme },
+      { id: 'a-logout', label: 'Çıkış yap', hint: 'İşlem', icon: LogOut, run: logout },
+    ],
+    [go, theme, toggleTheme, logout]
+  )
+
+  if (phase === 'checking') return <div className="grid min-h-screen place-items-center text-sm text-vx-muted">Yükleniyor…</div>
+  if (phase === 'login') return <Login onDone={() => { admin.me().then((r) => setEmail((r && r.email) || '')).catch(() => {}); setPhase('in') }} />
 
   const Screen = SCREENS[tab] || Dashboard
+  const current = TABS.find((t) => t.id === tab) || TABS[0]
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   return (
     <AdminContext.Provider value={ctx}>
       {toast}
+      <ConfirmHost />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} items={paletteItems} />
       <div className={`vx-admin min-h-screen text-white ${theme === 'light' ? 'vx-light' : ''}`}>
-        <aside className={`fixed inset-y-0 left-0 z-40 w-[230px] flex flex-col bg-vx-surface border-r border-vx-line transition-transform duration-300 ${menu ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
-          <button onClick={() => setMenu(false)} className="lg:hidden absolute top-3 right-3 text-vx-muted" aria-label="Kapat">
-            <X className="w-5 h-5" />
+        <aside className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-vx-line bg-vx-surface transition-transform duration-300 ${menu ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
+          <button onClick={() => setMenu(false)} className="absolute right-3 top-3 text-vx-muted lg:hidden" aria-label="Kapat">
+            <X className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-3 px-5 pt-6 pb-5">
-            <img src={logo} alt="" className="w-10 h-auto" />
+          <div className="flex items-center gap-3 px-5 pb-4 pt-6">
+            <span className="grid h-11 w-11 place-items-center rounded-xl border border-vx-line bg-vx-card"><img src={logo} alt="" className="h-auto w-7" /></span>
             <div>
               <div className="text-[15px] font-bold tracking-wide">VEXSTAR</div>
               <div className="text-[10px] tracking-[0.25em] text-vx-muted">YÖNETİM</div>
             </div>
           </div>
-          <nav className="px-3 flex-1 overflow-y-auto space-y-5" aria-label="Yönetim menüsü">
+          <div className="px-3 pb-3">
+            <button onClick={() => setPalette(true)} className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-vx-line bg-vx-card px-3 text-[13px] text-vx-muted transition-colors hover:border-vx-accent-text/50 hover:text-white">
+              <Search className="h-4 w-4" /> <span className="flex-1 text-left">Ara / git…</span>
+              <kbd className="rounded-md border border-vx-line px-1.5 py-0.5 text-[10px]">{mac ? '⌘' : 'Ctrl'} K</kbd>
+            </button>
+          </div>
+          <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-3" aria-label="Yönetim menüsü">
             {GROUPS.map((g) => (
               <div key={g.title}>
-                <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{g.title}</div>
+                <div className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{g.title}</div>
                 <div className="space-y-1">
                   {g.tabs.map(({ id, label, icon: Icon, badge }) => (
                     <button
                       key={id}
                       onClick={() => go(id)}
-                      className={`w-full flex items-center gap-3 h-11 px-3 rounded-xl text-[14px] font-medium transition-colors ${tab === id ? 'bg-gradient-to-r from-violet-600 to-violet-500 text-white shadow-[0_8px_24px_-10px_rgba(124,58,237,0.9)]' : 'text-vx-muted hover:text-white hover:bg-vx-card'}`}
+                      aria-current={tab === id ? 'page' : undefined}
+                      className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors ${tab === id ? 'bg-vx-accent/15 text-white ring-1 ring-vx-accent/40' : 'text-vx-muted hover:bg-vx-card hover:text-white'}`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
+                      <Icon className={`h-4 w-4 shrink-0 ${tab === id ? 'text-vx-accent-text' : ''}`} />
                       <span className="flex-1 text-left">{label}</span>
-                      {badge && counts[badge] > 0 && <span className="min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-rose-500 text-[10px] font-bold text-white">{counts[badge]}</span>}
+                      {badge && counts[badge] > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">{counts[badge]}</span>}
                     </button>
                   ))}
                 </div>
               </div>
             ))}
           </nav>
-          <div className="p-4 space-y-3 border-t border-vx-line">
-            <div className="flex items-center gap-2 text-[11px] text-vx-muted">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" /> Oturum 2 saat geçerli
+          <div className="space-y-3 border-t border-vx-line p-4">
+            <div className="rounded-xl border border-vx-line bg-vx-card px-3 py-2.5">
+              <div className="truncate text-[12px] font-semibold text-white">{email || 'Yönetici'}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-vx-muted"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> Oturum 2 saat geçerli</div>
             </div>
-            <Btn variant="ghost" onClick={toggleTheme} className="w-full">{theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />} {theme === 'light' ? 'Koyu tema' : 'Açık tema'}</Btn>
             <Btn variant="ghost" onClick={logout} className="w-full">
-              <LogOut className="w-4 h-4" /> Çıkış Yap
+              <LogOut className="h-4 w-4" /> Çıkış Yap
             </Btn>
           </div>
         </aside>
         {menu && <div className="fixed inset-0 z-30 bg-black/70 lg:hidden" onClick={() => setMenu(false)} />}
 
-        <main className="lg:ml-[230px] px-4 sm:px-8 py-6 space-y-6">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setMenu(true)} className="lg:hidden w-10 h-10 grid place-items-center rounded-xl bg-vx-card border border-vx-line" aria-label="Menü">
-              <Menu className="w-5 h-5" />
+        <div className="min-h-screen lg:ml-[248px]">
+          <div className="vx-admin-topbar sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-vx-line px-4 sm:px-8">
+            <button onClick={() => setMenu(true)} className="grid h-10 w-10 place-items-center rounded-xl border border-vx-line bg-vx-card lg:hidden" aria-label="Menü">
+              <Menu className="h-5 w-5" />
             </button>
-            <h1 className="text-2xl font-bold tracking-tight">{TABS.find((t) => t.id === tab).label}</h1>
-            <a href="/" target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-vx-line bg-vx-card text-[13px] font-semibold text-white hover:bg-vx-surface"><ExternalLink className="w-4 h-4" /> Siteyi aç</a>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-vx-muted">{current.group}</div>
+              <h1 className="truncate text-[18px] font-bold leading-tight tracking-tight">{current.label}</h1>
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <span className="hidden h-9 items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 text-[12px] font-semibold text-emerald-300 md:inline-flex"><span className="h-2 w-2 rounded-full bg-emerald-400" /> Canlı</span>
+              <button onClick={() => setPalette(true)} aria-label="Ara" className="grid h-9 w-9 place-items-center rounded-lg border border-vx-line bg-vx-card text-vx-muted hover:text-white"><Search className="h-4 w-4" /></button>
+              <button onClick={toggleTheme} aria-label={theme === 'light' ? 'Koyu tema' : 'Açık tema'} className="grid h-9 w-9 place-items-center rounded-lg border border-vx-line bg-vx-card text-vx-muted hover:text-white">{theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}</button>
+              <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-lg border border-vx-line bg-vx-card px-3 text-[13px] font-semibold text-white hover:bg-vx-surface"><ExternalLink className="h-4 w-4" /> <span className="hidden sm:inline">Siteyi aç</span></a>
+            </div>
           </div>
-          <Screen />
-        </main>
+          <main className="mx-auto max-w-[1500px] space-y-6 px-4 py-6 sm:px-8">
+            <Screen key={tab} />
+          </main>
+        </div>
       </div>
     </AdminContext.Provider>
   )

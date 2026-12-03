@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { siteConfig } from '../config/siteConfig.js'
 import { readCache, writeCache } from '../lib/consent.js'
+import { applyBrand } from '../lib/brand.js'
 
 // siteConfig.js holds the defaults; anything edited in the admin panel (/admin) is loaded from the
 // API and layered on top. `ready` stays false until the real data is here (or cached from the last
@@ -17,6 +18,11 @@ export function SiteProvider({ children }) {
   const [ready, setReady] = useState(Boolean(cached))
   const [termDiscounts, setTermDiscounts] = useState((cached && cached.termDiscounts) || { 1: 0, 3: 0, 6: 0, 12: 0 })
   const [termMonths, setTermMonths] = useState(1)
+
+  // colours edited in the admin panel (Tema & Renkler) are applied before the first paint
+  useLayoutEffect(() => {
+    applyBrand(content.theme)
+  }, [content.theme])
 
   useEffect(() => {
     let alive = true

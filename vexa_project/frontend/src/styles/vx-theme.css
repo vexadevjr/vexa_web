@@ -1,0 +1,44 @@
+/* Theme layer: makes the legacy hard-coded colours follow the palette edited in the admin panel (--vx-*). */
+html body {
+  background:
+    radial-gradient(950px 540px at 8% -10%, rgb(var(--vx-accent) / .18), transparent 65%),
+    radial-gradient(850px 520px at 98% 15%, rgb(var(--vx-accent-hover) / .12), transparent 62%),
+    linear-gradient(180deg, rgb(var(--vx-bg)), rgb(var(--vx-bg-end))) fixed !important;
+}
+html ::selection { background: rgb(var(--vx-accent) / .5); }
+html ::-webkit-scrollbar-track { background: rgb(var(--vx-bg)); }
+html ::-webkit-scrollbar-thumb { background: rgb(var(--vx-line)); }
+
+html [class*="from-violet-"], html [class*="from-[#"] {
+  background-image: linear-gradient(135deg, rgb(var(--vx-accent)), rgb(var(--vx-accent-hover))) !important;
+  background-color: rgb(var(--vx-accent)) !important;
+  box-shadow: none !important;
+}
+html [class*="from-violet-"]:hover, html [class*="from-[#"]:hover {
+  background-image: linear-gradient(135deg, rgb(var(--vx-accent-hover)), rgb(var(--vx-accent-hover))) !important;
+}
+
+html .vx-eyebrow, html .vx-shop-eyebrow, html .vx-cart-count svg { color: rgb(var(--vx-accent-text)); }
+html [role="menu"], html [role="dialog"] {
+  background-color: rgb(var(--vx-surface)) !important;
+  border-color: rgb(var(--vx-line)) !important;
+}
+
+html .vx-loading-screen {
+  background:
+    radial-gradient(ellipse at 50% 43%, rgb(var(--vx-accent) / .22), transparent 38%),
+    linear-gradient(145deg, rgb(var(--vx-bg)), rgb(var(--vx-bg-end)) 60%, rgb(var(--vx-bg)));
+}
+html .auth-brand-panel {
+  background:
+    radial-gradient(ellipse at 70% 25%, rgb(var(--vx-accent) / .24), transparent 48%),
+    linear-gradient(150deg, rgb(var(--vx-card)), rgb(var(--vx-surface)) 58%, rgb(var(--vx-bg)));
+}
+html .auth-tabs button[class*="bg-vx-accent"] {
+  background: linear-gradient(135deg, rgb(var(--vx-accent)), rgb(var(--vx-accent-hover))) !important;
+}
+html .vx-shop-heading {
+  background: radial-gradient(65% 120% at 100% 0%, rgb(var(--vx-accent) / .2), transparent 70%), rgb(var(--vx-card)) !important;
+  border-color: rgb(var(--vx-line)) !important;
+}
+html .vx-cart-count { background: rgb(var(--vx-bg) / .7) !important; border-color: rgb(var(--vx-line)) !important; }

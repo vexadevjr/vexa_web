@@ -1,36 +1,64 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, Flame, Megaphone, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Bell, CheckCircle2, Flame, Gift, Megaphone, Sparkles, TriangleAlert, X, Zap } from 'lucide-react'
 import { useSite } from '../context/SiteContext.jsx'
+import { isLight } from '../lib/color.js'
 
-// Four looks: gradient + readable text colour.
-const STYLES = {
-  kampanya: { icon: Flame, wrap: 'from-orange-500 via-rose-500 to-fuchsia-600', glow: 'shadow-[0_10px_30px_-14px_rgba(244,63,94,0.9)]', dark: false },
-  bilgi: { icon: Megaphone, wrap: 'from-violet-600 via-indigo-600 to-sky-600', glow: 'shadow-[0_10px_30px_-14px_rgba(99,102,241,0.9)]', dark: false },
-  uyari: { icon: TriangleAlert, wrap: 'from-amber-300 via-amber-400 to-orange-400', glow: 'shadow-[0_10px_30px_-14px_rgba(245,158,11,0.9)]', dark: true },
-  basari: { icon: CheckCircle2, wrap: 'from-emerald-500 via-teal-500 to-cyan-600', glow: 'shadow-[0_10px_30px_-14px_rgba(16,185,129,0.9)]', dark: false },
+// Ready-made looks (gradient stops). The admin can also pick "ozel" and choose any colours.
+export const ANN_PRESETS = {
+  kampanya: { label: 'Kampanya', c: ['#f97316', '#f43f5e', '#c026d3'] },
+  bilgi: { label: 'Bilgi', c: ['#7c3aed', '#4f46e5', '#0284c7'] },
+  uyari: { label: 'Uyarı', c: ['#fcd34d', '#fbbf24', '#fb923c'] },
+  basari: { label: 'Başarı', c: ['#10b981', '#14b8a6', '#0891b2'] },
+  gece: { label: 'Gece', c: ['#334155', '#1e293b', '#0f172a'] },
+  pembe: { label: 'Pembe', c: ['#ec4899', '#d946ef', '#8b5cf6'] },
+  okyanus: { label: 'Okyanus', c: ['#06b6d4', '#0ea5e9', '#2563eb'] },
+  altin: { label: 'Altın', c: ['#fde047', '#facc15', '#f59e0b'] },
+  koyu: { label: 'Koyu', c: ['#3f3f46', '#27272a', '#18181b'] },
+}
+export const ANN_ICONS = { megaphone: Megaphone, flame: Flame, alert: TriangleAlert, check: CheckCircle2, gift: Gift, sparkles: Sparkles, bell: Bell, zap: Zap }
+export const ANN_ICON_OPTIONS = [['megaphone', 'Megafon'], ['flame', 'Alev'], ['alert', 'Uyarı'], ['check', 'Onay'], ['gift', 'Hediye'], ['sparkles', 'Yıldız'], ['bell', 'Zil'], ['zap', 'Şimşek']]
+
+export const annColors = (d) => (d.style === 'ozel' && d.colorFrom ? [d.colorFrom, d.colorTo || d.colorFrom] : (ANN_PRESETS[d.style] || ANN_PRESETS.bilgi).c)
+
+// "close" button state is shared by every component that reads the announcement (kept in memory only, no cookies)
+let dismissedKey = ''
+const subs = new Set()
+const subscribe = (fn) => {
+  subs.add(fn)
+  return () => subs.delete(fn)
+}
+const keyOf = (a) => `${a.title}|${a.text}|${a.startsAt}|${a.endsAt}`
+const dismiss = (key) => {
+  dismissedKey = key
+  subs.forEach((fn) => fn())
 }
 
 const pad = (n) => String(n).padStart(2, '0')
+const time = (iso) => (iso ? new Date(iso).getTime() : 0)
 
-// the announcement, or null when it is off / past its end time (re-evaluates by itself when the end time passes)
+// the announcement, or null when it is off / not started yet / past its end time / closed by the visitor
 export function useActiveAnnouncement() {
-  const { announcement } = useSite()
-  const [, tick] = useState(0)
-  const end = announcement && announcement.endsAt ? new Date(announcement.endsAt).getTime() : 0
+  const { announcement: a } = useSite()
+  const closed = useSyncExternalStore(subscribe, () => dismissedKey)
+  const [round, tick] = useState(0)
+  const start = a ? time(a.startsAt) : 0
+  const end = a ? time(a.endsAt) : 0
   useEffect(() => {
-    if (!end) return undefined
-    const ms = end - Date.now()
-    if (ms <= 0) return undefined
-    const id = setTimeout(() => tick((n) => n + 1), Math.min(ms + 300, 2 ** 31 - 1))
+    const now = Date.now()
+    const next = [start, end].filter((t) => t > now).sort((x, y) => x - y)[0]
+    if (!next) return undefined
+    const id = setTimeout(() => tick((n) => n + 1), Math.min(next - now + 300, 2 ** 31 - 1))
     return () => clearTimeout(id)
-  }, [end])
-  if (!announcement || !announcement.enabled || !(announcement.text || announcement.title)) return null
-  if (end && end <= Date.now()) return null
-  return announcement
+  }, [start, end, round])
+  if (!a || !a.enabled || !(a.text || a.title)) return null
+  const now = Date.now()
+  if (start > now || (end && end <= now)) return null
+  if (a.dismissible && closed === keyOf(a)) return null
+  return a
 }
 
-function Countdown({ endsAt }) {
+function Countdown({ endsAt, bg }) {
   const end = new Date(endsAt).getTime()
   const [left, setLeft] = useState(end - Date.now())
   useEffect(() => {
@@ -40,34 +68,53 @@ function Countdown({ endsAt }) {
   const s = Math.max(0, Math.floor(left / 1000))
   const d = Math.floor(s / 86400)
   const clock = `${pad(Math.floor((s % 86400) / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
-  return <span className="shrink-0 rounded-full bg-black/25 px-2.5 py-1 text-[12px] font-bold leading-none tabular-nums" aria-label="Kalan süre">{d > 0 ? `${d}g ` : ''}{clock}</span>
+  return <span className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold leading-none tabular-nums" style={{ background: bg }} aria-label="Kalan süre">{d > 0 ? `${d}g ` : ''}{clock}</span>
 }
 
 // Sits in the middle of the navbar, so it stays visible while the page scrolls.
-export default function AnnouncementPill({ data, className = '' }) {
+export default function AnnouncementPill({ data, className = '', preview = false }) {
   if (!data) return null
-  const t = STYLES[data.style] || STYLES.bilgi
-  const Icon = t.icon
-  const cls = `group relative flex items-center gap-2.5 min-h-[44px] py-1.5 max-w-full min-w-0 overflow-hidden rounded-2xl bg-gradient-to-r ${t.wrap} ${t.glow} ${t.dark ? 'text-zinc-900' : 'text-white'} pl-2 pr-3 sm:pr-4 ${className}`
-  const body = (
+  const cols = annColors(data)
+  const fg = data.textColor || (cols.filter(isLight).length > cols.length / 2 ? '#18181b' : '#ffffff')
+  const fgLight = isLight(fg)
+  const chip = fgLight ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.1)'
+  const chipDark = fgLight ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.12)'
+  const Icon = ANN_ICONS[data.icon] || Megaphone
+  const title = [data.title, data.text].filter(Boolean).join(' - ')
+  const cls = `flex min-h-[44px] min-w-0 items-center gap-2.5 py-1.5 pl-2 ${data.dismissible ? 'pr-11' : 'pr-3 sm:pr-4'}`
+  const content = (
     <>
-      <span aria-hidden="true" className="shimmer-line" />
-      <span className={`relative grid place-items-center w-8 h-8 shrink-0 self-center rounded-full ${t.dark ? 'bg-black/10' : 'bg-white/20'}`}><Icon className="w-4 h-4" /></span>
-      <span className="relative min-w-0 flex-1 text-[12.5px] leading-[1.3] line-clamp-2 break-words">
+      <span className="grid h-8 w-8 shrink-0 place-items-center self-center rounded-full" style={{ background: chip }}><Icon className="h-4 w-4" /></span>
+      <span className="min-w-0 flex-1 break-words text-[12.5px] leading-[1.3] line-clamp-2">
         {data.title && <b className="font-extrabold">{data.title}</b>}
         {data.title && data.text && <span className="mx-1.5 opacity-60">•</span>}
         {data.text && <span className="font-medium opacity-95">{data.text}</span>}
       </span>
-      {data.endsAt && <span className="relative hidden sm:block"><Countdown endsAt={data.endsAt} /></span>}
+      {data.endsAt && <span className="hidden sm:block"><Countdown endsAt={data.endsAt} bg={chipDark} /></span>}
       {data.link && (
-        <span className={`relative hidden lg:inline-flex shrink-0 items-center gap-1 h-7 px-3 rounded-full text-[12px] font-bold ${t.dark ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-900'}`}>
-          {data.linkText || 'İncele'} <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+        <span className="hidden h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-bold lg:inline-flex" style={{ background: fg, color: fgLight ? '#18181b' : '#ffffff' }}>
+          {data.linkText || 'İncele'} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
         </span>
       )}
     </>
   )
-  const title = [data.title, data.text].filter(Boolean).join(' - ')
-  if (data.link && data.link.startsWith('/')) return <Link to={data.link} title={title} className={cls}>{body}</Link>
-  if (data.link) return <a href={data.link} target="_blank" rel="noopener noreferrer" title={title} className={cls}>{body}</a>
-  return <div title={title} className={cls}>{body}</div>
+  let inner = <div title={title} className={cls}>{content}</div>
+  if (data.link && !preview) {
+    inner = data.link.startsWith('/')
+      ? <Link to={data.link} title={title} className={cls}>{content}</Link>
+      : <a href={data.link} target="_blank" rel="noopener noreferrer" title={title} className={cls}>{content}</a>
+  }
+  return (
+    <div
+      className={`group relative min-w-0 max-w-full overflow-hidden rounded-2xl ${className}`}
+      style={{ background: cols.length > 1 ? `linear-gradient(100deg, ${cols.join(', ')})` : cols[0], color: fg, boxShadow: `0 10px 30px -14px ${cols[0]}cc` }}
+    >
+      {inner}
+      {data.dismissible && (
+        <button type="button" aria-label="Duyuruyu kapat" onClick={() => !preview && dismiss(keyOf(data))} className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full transition-opacity hover:opacity-80" style={{ background: chip }}>
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  )
 }
