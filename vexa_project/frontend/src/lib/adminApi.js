@@ -78,6 +78,7 @@ export const admin = {
   renameSub: (payload) => call('POST', '/products-rename-sub', payload),
   uploadMedia: (data) => call('POST', '/media', { data }),
   content: () => call('GET', '/content'),
+  teamDiscord: (id) => call('GET', `/team/discord/${encodeURIComponent(id)}`),
   saveContent: (key, value) => call('PUT', `/content/${key}`, { value }),
   resetContent: (key) => call('DELETE', `/content/${key}`),
   tickets: (params) => call('GET', `/tickets${qs(params)}`),
