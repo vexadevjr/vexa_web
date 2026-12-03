@@ -55,7 +55,7 @@ function PackagePanel({ items, routes }) {
   }
   return (
     <div className="vx-index">
-      <div className="vx-index-head"><span className="vx-mono">// ÖNE ÇIKAN PAKETLER</span><span className="vx-mono">{pad(items.length)}</span></div>
+      <div className="vx-index-head"><span>En çok tercih edilen paketler</span><em>{items.length} paket</em></div>
       <ul>
         {items.map((p, i) => {
           const cover = (p.images || [])[0]
@@ -92,7 +92,7 @@ export default function Hero() {
     <section className="vx-hero2">
       <div className="vx-hero2-grid">
         <div className="vx-hero2-copy">
-          <span className="vx-pill"><i /> Discord · Web · Özel yazılım</span>
+          <span className="vx-brandtag">Vexstar Development</span>
           <h1>Markanız ve topluluğunuz için <em>profesyonel dijital çözümler.</em></h1>
           <p>Hazır paketlerle hemen sipariş verin ya da ihtiyacınıza özel yazılı teklif alın. Kapsam, fiyat ve teslim süresi baştan nettir.</p>
           <div className="vx-hero2-actions">

@@ -12,8 +12,8 @@ export default function WhyUs() {
         <div>
           <span className="vx-eyebrow">Güvence</span>
           <h2>Neden Vexstar Development?</h2>
+          <p>Sipariş vermeden önce bilmeniz gereken taahhütlerimiz.</p>
         </div>
-        <p>Sipariş vermeden önce bilmeniz gereken taahhütlerimiz.</p>
       </div>
       <div className="vx-why">
         {guarantees.map(({ icon, title, text }) => {

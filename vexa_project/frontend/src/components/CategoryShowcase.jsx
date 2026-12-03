@@ -18,8 +18,9 @@ export default function CategoryShowcase() {
         <div>
           <span className="vx-eyebrow">Hizmetlerimiz</span>
           <h2>İhtiyacınıza uygun hizmeti seçin</h2>
+          <p>Hazır paketler, net fiyat ve belirli teslim süresi. Listede olmayan bir istek için yazılı teklif hazırlarız.</p>
         </div>
-        <p>Her kategoride hazır paketler, net fiyat ve belirli teslim süresi. Özel istek için yazılı teklif alabilirsiniz.</p>
+        <Link to={`${routes.contact}?konu=Fiyat%20Teklifi`} className="vx-link">Özel teklif iste <ArrowUpRight className="h-4 w-4" /></Link>
       </div>
 
       <div className="vx-cats">

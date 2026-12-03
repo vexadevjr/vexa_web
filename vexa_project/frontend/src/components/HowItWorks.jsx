@@ -8,8 +8,8 @@ export default function HowItWorks() {
         <div>
           <span className="vx-eyebrow">Süreç</span>
           <h2>Nasıl Çalışır?</h2>
+          <p>Talepten teslime dört net adım.</p>
         </div>
-        <p>Talepten teslime dört net adım.</p>
       </div>
       <ol className="vx-steps">
         {steps.map((step, i) => (

@@ -61,7 +61,6 @@ export default function Footer() {
           <button type="button" aria-label="Sayfanın başına dön" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><ArrowUp /></button>
         </div>
       </div>
-      <div className="vx-foot-mark" aria-hidden="true">VEXSTAR</div>
     </footer>
   )
 }
