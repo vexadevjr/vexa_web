@@ -27,6 +27,7 @@ const live = require('../utils/live')
 const Coupon = require('../models/Coupon')
 const mailer = require('../services/mailer')
 const { sendOrderDelivered } = require('../services/discordOrders')
+const { getTeamEditorData } = require('../services/discordTeam')
 const cleanup = require('../services/cleanup')
 const { toCsv } = require('../utils/csv')
 
@@ -566,6 +567,16 @@ router.post('/media', async (req, res, next) => {
     res.status(201).json({ url: `/api/media/${doc._id}` })
   } catch (err) {
     next(err)
+  }
+})
+
+// ───────── Discord team editor lookup (admin session only) ─────────
+router.get('/team/discord/:discordId', async (req, res) => {
+  try {
+    const data = await getTeamEditorData(String(req.params.discordId || '').slice(0, 20))
+    res.json(data)
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Discord bilgileri alınamadı.' })
   }
 })
 

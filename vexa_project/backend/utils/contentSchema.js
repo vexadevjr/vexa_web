@@ -33,6 +33,7 @@ const validators = {
         discordId,
         role: text(o.role, 60),
         roleMode,
+        roleId: /^\d{17,20}$/.test(String(o.roleId || '')) ? String(o.roleId) : '',
         roleColor: roleColor || '',
         enabled: o.enabled !== false,
         order: Math.max(0, Math.min(1000, Number(o.order) || 0)),
