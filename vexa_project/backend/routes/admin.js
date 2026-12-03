@@ -68,7 +68,9 @@ router.get('/discord/callback', limiters.adminLogin, async (req, res) => {
     const profile = await profileResponse.json()
     const discordId = String(profile.id || '')
     if (!/^\d{17,20}$/.test(discordId) || !config.adminDiscordIds.includes(discordId)) return fail()
-    adminAuth.issue(res, discordId)
+    adminAuth.issue(res, profile)
+    const display = String(profile.global_name || profile.username || 'Discord yöneticisi').slice(0, 64)
+    await audit.record(req, 'oturum', 'GIRIS', `${display} Discord hesabıyla yönetim paneline giriş yaptı`, { discordId, username: String(profile.username || '').slice(0, 64) }, `${display} (@${String(profile.username || '').slice(0, 64)}) · ${discordId}`)
     res.redirect('/admin')
   } catch (err) {
     console.error('[admin:discord-oauth]', err.message)
@@ -102,7 +104,7 @@ router.get('/config', (req, res) => {
   res.json({ enabled: adminAuth.passwordEnabled, discordEnabled: adminAuth.discordEnabled, totp: adminAuth.requiresTotp })
 })
 
-router.post('/logout', async (req, res) => {
+router.post('/logout', adminAuth.requireAdmin, async (req, res) => {
   adminAuth.clear(res)
   await audit.record(req, 'oturum', 'CIKIS', 'Yönetim panelinden çıkış yapıldı')
   res.json({ ok: true })
@@ -111,7 +113,11 @@ router.post('/logout', async (req, res) => {
 // everything below needs a valid admin session
 router.use(adminAuth.requireAdmin, limiters.admin)
 
-router.get('/me', (req, res) => res.json({ ok: true, email: req.adminSession && req.adminSession.discordId ? 'Discord yöneticisi' : config.admin.email, discordId: req.adminSession && req.adminSession.discordId || '' }))
+router.get('/me', (req, res) => {
+  const d = req.adminSession && req.adminSession.discord
+  const avatarUrl = d && d.avatar && /^[a-zA-Z0-9_]+$/.test(d.avatar) ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.${d.avatar.startsWith('a_') ? 'gif' : 'png'}?size=128` : ''
+  res.json({ ok: true, email: d ? (d.globalName || d.username || 'Discord yöneticisi') : config.admin.email, discordId: req.adminSession && req.adminSession.discordId || '', discord: d ? { ...d, avatarUrl } : null })
+})
 
 // canlı akış: yönetici oturumu (çerez) ile bağlanır; sipariş / destek / yorum / müşteri olaylarını anında alır
 router.get('/events', (req, res) => live.open(req, res, { kind: 'admin' }))

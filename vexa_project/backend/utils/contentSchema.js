@@ -20,6 +20,25 @@ const isoDate = (v) => {
 }
 
 const validators = {
+  team: (v) =>
+    arr(v, 20, (i) => {
+      const o = obj(i)
+      if (!o) return undefined
+      const discordId = text(o.discordId, 20)
+      if (!/^\d{17,20}$/.test(discordId)) return undefined
+      const roleColor = hex(o.roleColor)
+      const roleMode = o.roleMode === 'discord' ? 'discord' : 'manual'
+      return {
+        id: text(o.id, 32) || discordId,
+        discordId,
+        role: text(o.role, 60),
+        roleMode,
+        roleColor: roleColor || '',
+        enabled: o.enabled !== false,
+        order: Math.max(0, Math.min(1000, Number(o.order) || 0)),
+      }
+    }),
+
   faq: (v) =>
     arr(v, 50, (i) => {
       const o = obj(i)

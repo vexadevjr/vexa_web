@@ -73,8 +73,10 @@ async function checkCredentials({ email, password, code }, ip) {
   return false
 }
 
-function issue(res, discordId = '') {
-  const token = jwt.sign({ aud: 'admin', sub: discordId ? `discord:${discordId}` : 'admin', ...(discordId ? { discordId } : {}) }, adminSecret, {
+function issue(res, profile = null) {
+  const discordId = profile && typeof profile.id === 'string' ? profile.id : ''
+  const discord = discordId ? { id: discordId, username: String(profile.username || '').slice(0, 64), globalName: String(profile.global_name || profile.globalName || '').slice(0, 64), avatar: String(profile.avatar || '').slice(0, 100) } : null
+  const token = jwt.sign({ aud: 'admin', sub: discordId ? `discord:${discordId}` : 'admin', ...(discordId ? { discordId, discord } : {}) }, adminSecret, {
     algorithm: 'HS256',
     expiresIn: `${config.admin.sessionMinutes}m`,
   })

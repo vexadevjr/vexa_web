@@ -52,7 +52,7 @@ function record(req, category, action, summary, details = {}, actor) {
     json = '{}'
   }
   const entry = {
-    actor: actor || config.admin.email || 'admin',
+    actor: actor || (req.adminSession && req.adminSession.discord ? `${req.adminSession.discord.globalName || req.adminSession.discord.username || 'Discord yöneticisi'} (@${req.adminSession.discord.username || 'discord'}) · ${req.adminSession.discord.id}` : config.admin.email || 'admin'),
     ip: clientIp(req),
     ua: String(req.headers['user-agent'] || '').slice(0, 200),
     category,
