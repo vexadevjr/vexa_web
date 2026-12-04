@@ -12,7 +12,6 @@ const safe = (value, max = 1024) =>
 const money = (value) =>
   `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
 
-// Discord butonlarının kabul edeceği %100 geçerli HTTPS URL doğrulaması
 function validDiscordButtonUrl(raw) {
   if (!raw || typeof raw !== 'string') return ''
   try {
@@ -77,15 +76,12 @@ async function sendOrderDelivered(order) {
   const customer = order.customer || {}
   const fieldsList = Array.isArray(order.fields) ? order.fields : []
 
+  // Yalnızca gerçek davet linki varsa buton yap (tek başına /channels/ID Discord API'de 400 hatası verir)
   const inviteField = fieldsList.find((f) => f && f.key === 'serverInvite' && !f.secret)
-  const serverIdField = fieldsList.find((f) => f && f.key === 'discordServerId' && !f.secret)
   const inviteVal = inviteField && typeof inviteField.value === 'string' ? inviteField.value.trim() : ''
-  const serverIdVal = serverIdField && typeof serverIdField.value === 'string' ? serverIdField.value.trim() : ''
-
-  const rawServerUrl = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(inviteVal)
-    ? inviteVal
-    : (/^\d{17,20}$/.test(serverIdVal) ? `https://discord.com{serverIdVal}` : '')
-  const serverUrl = validDiscordButtonUrl(rawServerUrl)
+  const serverUrl = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(inviteVal)
+    ? validDiscordButtonUrl(inviteVal)
+    : ''
 
   let discordId = ''
   try {
@@ -138,7 +134,7 @@ async function sendOrderDelivered(order) {
       name: '👤  Müşteri Bilgileri',
       value: [
         `👑 **Müşteri:** \`${customerName}\``,
-        discordId ? `🆔 **ID:** \`${discordId}\`` : `💬 **Discord:** \`${discordHandle}\``,
+        discordId ? `🆔 **Discord:** <@${discordId}> (\`${discordId}\`)` : `💬 **Discord:** \`${discordHandle}\``,
         serverUrl ? `🌐 **Sunucu:** [Sunucuya Git](${serverUrl})` : null,
       ].filter(Boolean).join('\n'),
       inline: false,
@@ -168,22 +164,23 @@ async function sendOrderDelivered(order) {
   if (logoUrl) embed.thumbnail = { url: logoUrl }
   if (productImage) embed.image = { url: productImage }
 
+  // Sadece %100 geçerli davet linki ve site linki buton olarak eklenir
   const buttons = []
-  const profileUrl = discordId ? validDiscordButtonUrl(`https://discord.com{discordId}`) : ''
-  if (profileUrl) {
-    buttons.push({
-      type: 2,
-      style: 5,
-      label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri Profili',
-      url: profileUrl,
-    })
-  }
   if (serverUrl) {
     buttons.push({
       type: 2,
       style: 5,
       label: 'Sunucuya Git',
       url: serverUrl,
+    })
+  }
+  const siteBtnUrl = validDiscordButtonUrl(siteBase)
+  if (siteBtnUrl) {
+    buttons.push({
+      type: 2,
+      style: 5,
+      label: 'Vexstar Mağaza',
+      url: siteBtnUrl,
     })
   }
 
