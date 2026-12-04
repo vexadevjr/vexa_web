@@ -68,7 +68,7 @@ async function sendOrderDelivered(order) {
     fallbackName: safe(customer.name || customer.discord, 30),
     serverUrl,
     productName: safe(order.productName, 120),
-    productUrl: slug ? `${siteBase}/urun/${encodeURIComponent(slug)}` : siteBase,
+    productUrl: slug ? `${siteBase}/urunler/${encodeURIComponent(slug)}` : siteBase,
     term: `${Math.max(1, Number(order.termMonths) || 1)} Ay`,
     amount: money(order.price),
     logoUrl: `${siteBase}/vexstar-logo.png`,
