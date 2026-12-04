@@ -232,9 +232,11 @@ async function sendOrderDelivered(order) {
   })
 
   if (v2Res.ok) {
-    console.log('[discord:orders] Components V2 mesajı başarıyla gönderildi!')
+    const sent = await v2Res.json().catch(() => ({}))
+    console.log(`[discord:orders] Başarılı! Kanal: ${sent.channel_id} | Mesaj ID: ${sent.id}`)
     return true
   }
+
 
   const v2Err = await v2Res.text().catch(() => '')
   console.error(`[discord:orders] V2 Hatası (${v2Res.status}), yedek tasarıma geçiliyor:`, v2Err)
