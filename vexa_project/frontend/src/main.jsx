@@ -10,6 +10,7 @@ import './index.css'
 import './styles/vx-refresh.css'
 import './styles/vx-polish.css'
 import './styles/vx-theme.css'
+import './styles/vx-mobile.css'
 
 applyBrand()
 
