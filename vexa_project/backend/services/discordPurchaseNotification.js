@@ -2,13 +2,27 @@
 
 const config = require('../config/appConfig')
 const Order = require('../models/Order')
+const User = require('../models/User')
 
 const DISCORD_API = 'https://discord.com/api/v10'
 const CLAIM_TTL_MS = 5 * 60 * 1000
 
 function absoluteImageUrl(image) {
   if (!image) return ''
-  try { return new URL(image, `${config.siteUrl}/`).toString() } catch (_) { return '' }
+  try {
+    const url = new URL(image, `${config.siteUrl}/`)
+    return ['https:', 'http:'].includes(url.protocol) ? url.toString() : ''
+  } catch (_) { return '' }
+}
+
+function fieldValue(order, key) {
+  const field = (order.fields || []).find((item) => item && item.key === key && !item.secret)
+  return field && typeof field.value === 'string' ? field.value.trim() : ''
+}
+
+function safeText(value, fallback, max = 200) {
+  const text = String(value == null ? '' : value).trim()
+  return (text || fallback).slice(0, max)
 }
 
 async function sendDeliveredPurchaseNotification(orderNo) {
@@ -20,7 +34,6 @@ async function sendDeliveredPurchaseNotification(orderNo) {
 
   const now = new Date()
   const staleClaim = new Date(now.getTime() - CLAIM_TTL_MS)
-  // Atomic claim prevents duplicate messages if two admin requests update the same order together.
   const order = await Order.findOneAndUpdate(
     {
       orderNo,
@@ -35,72 +48,69 @@ async function sendDeliveredPurchaseNotification(orderNo) {
     { new: true }
   )
   if (!order) return false
-  // Pull the linked account's Discord ID when the order was placed by a registered customer.
-  if (order.user && typeof order.populate === 'function') {
-    await order.populate('user', 'discordId').catch(() => {})
-  }
-
-  const term = Number(order.termMonths) > 1
-    ? `${order.termMonths} Ay`
-    : (order.termMonths === 1 ? '1 Ay' : (order.delivery || 'Tek seferlik'))
-  const customerName = String((order.customer && order.customer.name) || 'Belirtilmedi').slice(0, 200)
-  const discordName = String((order.customer && order.customer.discord) || 'Belirtilmedi').slice(0, 200)
-  const amount = `${Number(order.price).toLocaleString('tr-TR')} ${order.currency === 'TRY' ? 'TL' : String(order.currency || '')}`
-  const productName = String(order.productName || 'Ürün').slice(0, 200)
-  const orderFields = Array.isArray(order.fields) ? order.fields : []
-  const fieldValue = (...keys) => {
-    const found = orderFields.find((field) => keys.includes(field.key) && !field.secret && field.value)
-    return found ? String(found.value).trim() : ''
-  }
-  const accountDiscordId = order.user && typeof order.user === 'object' ? String(order.user.discordId || '') : ''
-  const discordId = fieldValue('discordUserId', 'discordId', 'customerDiscordId') || accountDiscordId || (/^\d{17,20}$/.test(discordName) ? discordName : '')
-  const serverId = fieldValue('discordServerId', 'guildId', 'serverId')
-  const serverInvite = fieldValue('serverInvite', 'discordServerInvite')
-  const discordProfileUrl = /^\d{17,20}$/.test(discordId) ? `https://discord.com/users/${discordId}` : ''
-  const serverUrl = /^https:\/\/(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(serverInvite)
-    ? serverInvite
-    : (/^\d{17,20}$/.test(serverId) ? `https://discord.com/channels/${serverId}` : '')
-
-  // Keep the content compact and scannable like a polished Discord order card.
-  const fields = [
-    { name: '📋  SİPARİŞ DETAYLARI', value: '\u200b', inline: false },
-    { name: '🔗 Sipariş No', value: `\`${String(order.orderNo).slice(0, 80)}\``, inline: true },
-    { name: '🛒 İşlem Türü', value: '`SATIN ALIM`', inline: true },
-    { name: '👤 MÜŞTERİ BİLGİLERİ', value: '\u200b', inline: false },
-    { name: '👑 Müşteri', value: `**${customerName}**`, inline: true },
-    { name: '💬 Discord', value: discordId ? `<@${discordId}>` : `**${discordName}**`, inline: true },
-    { name: '📦 ÜRÜN DETAYLARI', value: '\u200b', inline: false },
-    { name: '🛍️ Ürün', value: `**${productName}**`, inline: false },
-    { name: '⏳ Süre', value: `\`${term}\``, inline: true },
-    { name: '💰 Tutar', value: `**${amount}**`, inline: true },
-    { name: '✅ Durum', value: '`TESLİM EDİLDİ`', inline: true },
-  ]
-
-  const productImage = absoluteImageUrl(order.productImage)
-  const logo = absoluteImageUrl('/vexstar-logo.png')
-  const embed = {
-    title: 'Vexstar | Satın Alım Sistemi',
-    url: config.siteUrl,
-    description: '🎉 **Yeni bir ürün başarıyla teslim edildi!**\nSipariş teslimat işlemi başarıyla tamamlandı.',
-    color: 0x8657F5,
-    fields,
-    footer: { text: 'VEXSTAR DEVELOPMENT  •  vexstar.com.tr' },
-    timestamp: new Date().toISOString(),
-  }
-  if (logo) embed.thumbnail = { url: logo }
-  if (productImage) embed.image = { url: productImage }
-
-  // Discord link buttons are only shown when the order actually contains a valid destination.
-  const buttons = []
-  if (discordProfileUrl) buttons.push({ type: 2, style: 5, label: 'Müşteri Profilini Aç', url: discordProfileUrl })
-  if (serverUrl) buttons.push({ type: 2, style: 5, label: 'Sunucuya Git', url: serverUrl })
-  if (buttons.length) buttons.splice(0, buttons.length, { type: 1, components: buttons })
 
   try {
+    const discordUser = order.user
+      ? await User.findById(order.user).select('discordId').lean()
+      : null
+    const customerName = safeText(order.customer && order.customer.name, 'Belirtilmedi')
+    const discordName = safeText(order.customer && order.customer.discord, 'Belirtilmedi')
+    const productName = safeText(order.productName, 'Ürün')
+    const term = Number(order.termMonths) > 1
+      ? `${order.termMonths} Ay`
+      : (Number(order.termMonths) === 1 ? '1 Ay' : safeText(order.delivery, 'Tek seferlik', 60))
+    const amount = `${Number(order.price || 0).toLocaleString('tr-TR')} ${order.currency === 'TRY' ? 'TL' : safeText(order.currency, '')}`.trim()
+    const discordId = discordUser && /^\d{17,20}$/.test(String(discordUser.discordId || ''))
+      ? String(discordUser.discordId)
+      : ''
+    const invite = fieldValue(order, 'serverInvite')
+    const serverId = fieldValue(order, 'discordServerId')
+    const serverUrl = /^https:\/\/(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(invite)
+      ? invite
+      : (/^\d{17,20}$/.test(serverId) ? `https://discord.com/channels/${serverId}` : '')
+
+    const fields = [
+      { name: '📋  SİPARİŞ DETAYLARI', value: '\u200b', inline: false },
+      { name: '🔗 Sipariş No', value: `\`${safeText(order.orderNo, '-', 80)}\``, inline: true },
+      { name: '🛒 İşlem Türü', value: '**SATIN ALIM**', inline: true },
+      { name: '👤  MÜŞTERİ BİLGİLERİ', value: '\u200b', inline: false },
+      { name: '👑 Müşteri', value: customerName, inline: true },
+      { name: '💬 Discord', value: discordName, inline: true },
+      { name: '📦  ÜRÜN DETAYLARI', value: '\u200b', inline: false },
+      { name: '🛍️ Ürün', value: productName, inline: true },
+      { name: '⏳ Süre', value: term, inline: true },
+      { name: '💰 Tutar', value: `**${amount}**`, inline: true },
+      { name: '✅ Durum', value: '**TESLİM EDİLDİ**', inline: true },
+    ]
+
+    const productImage = absoluteImageUrl(order.productImage)
+    const logo = absoluteImageUrl('/vexstar-logo.png')
+    const embed = {
+      title: 'Vexstar | Satın Alım Sistemi',
+      url: config.siteUrl,
+      description: '🎉 **Yeni bir ürün başarıyla teslim edildi!**\nSipariş teslimat işlemi başarıyla tamamlandı.',
+      color: 0x7650E8,
+      fields,
+      footer: { text: 'VEXSTAR DEVELOPMENT  •  vexstar.com.tr' },
+      timestamp: new Date().toISOString(),
+    }
+    if (logo) embed.thumbnail = { url: logo }
+    if (productImage) embed.image = { url: productImage }
+
+    const buttons = []
+    if (discordId) {
+      buttons.push({ type: 2, style: 5, label: 'Müşteri Profilini Aç', url: `https://discord.com/users/${discordId}` })
+    }
+    if (serverUrl) {
+      buttons.push({ type: 2, style: 5, label: 'Sunucuya Git', url: serverUrl })
+    }
+    const payload = { embeds: [embed], allowed_mentions: { parse: [] } }
+    if (buttons.length) payload.components = [{ type: 1, components: buttons }]
+
     const response = await fetch(`${DISCORD_API}/channels/${encodeURIComponent(channelId)}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ embeds: [embed], components: buttons, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10000),
     })
     const data = await response.json().catch(() => ({}))
