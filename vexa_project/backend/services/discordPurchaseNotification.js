@@ -3,16 +3,26 @@
 const config = require('../config/appConfig')
 const Order = require('../models/Order')
 const User = require('../models/User')
+const Product = require('../models/Product')
 
 const DISCORD_API = 'https://discord.com/api/v10'
 const CLAIM_TTL_MS = 5 * 60 * 1000
+const DISCORD_ID = /^\d{17,20}$/
+const INVITE_URL = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/
 
-function absoluteImageUrl(image) {
-  if (!image) return ''
+function text(value, fallback = 'Belirtilmedi', max = 180) {
+  const result = String(value == null ? '' : value).trim()
+  return (result || fallback).slice(0, max)
+}
+
+function absoluteImageUrl(value) {
+  if (!value) return ''
   try {
-    const url = new URL(image, `${config.siteUrl}/`)
-    return ['https:', 'http:'].includes(url.protocol) ? url.toString() : ''
-  } catch (_) { return '' }
+    const url = new URL(value, `${config.siteUrl}/`)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : ''
+  } catch (_) {
+    return ''
+  }
 }
 
 function fieldValue(order, key) {
@@ -20,9 +30,14 @@ function fieldValue(order, key) {
   return field && typeof field.value === 'string' ? field.value.trim() : ''
 }
 
-function safeText(value, fallback, max = 200) {
-  const text = String(value == null ? '' : value).trim()
-  return (text || fallback).slice(0, max)
+async function resolveProductImage(order) {
+  // Prefer the immutable image snapshot stored with the order; older orders may not have it.
+  let image = absoluteImageUrl(order.productImage)
+  if (!image && order.productSlug) {
+    const product = await Product.findOne({ slug: order.productSlug }).select('images').lean()
+    image = absoluteImageUrl(product && Array.isArray(product.images) ? product.images[0] : '')
+  }
+  return image
 }
 
 async function sendDeliveredPurchaseNotification(orderNo) {
@@ -34,6 +49,7 @@ async function sendDeliveredPurchaseNotification(orderNo) {
 
   const now = new Date()
   const staleClaim = new Date(now.getTime() - CLAIM_TTL_MS)
+  // Keep the existing atomic claim so concurrent admin updates cannot send duplicate notices.
   const order = await Order.findOneAndUpdate(
     {
       orderNo,
@@ -50,51 +66,63 @@ async function sendDeliveredPurchaseNotification(orderNo) {
   if (!order) return false
 
   try {
-    const discordUser = order.user
+    const user = order.user
       ? await User.findById(order.user).select('discordId').lean()
       : null
-    const customerName = safeText(order.customer && order.customer.name, 'Belirtilmedi')
-    const discordName = safeText(order.customer && order.customer.discord, 'Belirtilmedi')
-    const productName = safeText(order.productName, 'Ürün')
-    const term = Number(order.termMonths) > 1
-      ? `${order.termMonths} Ay`
-      : (Number(order.termMonths) === 1 ? '1 Ay' : safeText(order.delivery, 'Tek seferlik', 60))
-    const amount = `${Number(order.price || 0).toLocaleString('tr-TR')} ${order.currency === 'TRY' ? 'TL' : safeText(order.currency, '')}`.trim()
-    const discordId = discordUser && /^\d{17,20}$/.test(String(discordUser.discordId || ''))
-      ? String(discordUser.discordId)
-      : ''
+    const discordId = user && DISCORD_ID.test(String(user.discordId || '')) ? String(user.discordId) : ''
     const invite = fieldValue(order, 'serverInvite')
     const serverId = fieldValue(order, 'discordServerId')
-    const serverUrl = /^https:\/\/(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(invite)
+    const serverUrl = INVITE_URL.test(invite)
       ? invite
-      : (/^\d{17,20}$/.test(serverId) ? `https://discord.com/channels/${serverId}` : '')
+      : (DISCORD_ID.test(serverId) ? `https://discord.com/channels/${serverId}` : '')
 
+    const customerName = text(order.customer && order.customer.name)
+    const discordName = text(order.customer && order.customer.discord)
+    const productName = text(order.productName, 'Ürün')
+    const months = Number(order.termMonths)
+    const term = months > 1 ? `${months} Ay` : (months === 1 ? '1 Ay' : text(order.delivery, 'Tek seferlik', 60))
+    const amountValue = Number(order.price)
+    const amount = `${Number.isFinite(amountValue) ? amountValue.toLocaleString('tr-TR') : '0'} ${order.currency === 'TRY' ? 'TL' : text(order.currency, '', 12)}`.trim()
+
+    // Real, readable section rows rather than empty spacer fields. This produces a clear
+    // Kateshi-style hierarchy while keeping the embed within Discord's field limits.
     const fields = [
-      { name: '📋  SİPARİŞ DETAYLARI', value: '\u200b', inline: false },
-      { name: '🔗 Sipariş No', value: `\`${safeText(order.orderNo, '-', 80)}\``, inline: true },
-      { name: '🛒 İşlem Türü', value: '**SATIN ALIM**', inline: true },
-      { name: '👤  MÜŞTERİ BİLGİLERİ', value: '\u200b', inline: false },
-      { name: '👑 Müşteri', value: customerName, inline: true },
-      { name: '💬 Discord', value: discordName, inline: true },
-      { name: '📦  ÜRÜN DETAYLARI', value: '\u200b', inline: false },
-      { name: '🛍️ Ürün', value: productName, inline: true },
-      { name: '⏳ Süre', value: term, inline: true },
-      { name: '💰 Tutar', value: `**${amount}**`, inline: true },
-      { name: '✅ Durum', value: '**TESLİM EDİLDİ**', inline: true },
+      {
+        name: '📋  SİPARİŞ DETAYLARI',
+        value: `**Sipariş No**\n\`${text(order.orderNo, '-', 80)}\`\n\n**İşlem Türü**\n🛒 SATIN ALIM`,
+        inline: false,
+      },
+      {
+        name: '👤  MÜŞTERİ BİLGİLERİ',
+        value: `**Müşteri**\n${customerName}\n\n**Discord**\n${discordName}`,
+        inline: true,
+      },
+      {
+        name: '🔗  HESAP',
+        value: discordId ? `[Discord profilini aç](https://discord.com/users/${discordId})` : 'Discord hesabı bağlı değil',
+        inline: true,
+      },
+      {
+        name: '📦  ÜRÜN DETAYLARI',
+        value: `**Ürün**\n${productName}\n\n**Süre**\n⏳ ${term}\n\n**Tutar**\n💰 **${amount}**\n\n**Durum**\n✅ TESLİM EDİLDİ`,
+        inline: false,
+      },
     ]
 
-    const productImage = absoluteImageUrl(order.productImage)
-    const logo = absoluteImageUrl('/vexstar-logo.png')
+    const productImage = await resolveProductImage(order)
     const embed = {
-      title: 'Vexstar | Satın Alım Sistemi',
+      author: {
+        name: 'VEXSTAR  /  SATIN ALIM SİSTEMİ',
+        url: config.siteUrl,
+      },
+      title: '🎉 Yeni Sipariş Başarıyla Teslim Edildi',
       url: config.siteUrl,
-      description: '🎉 **Yeni bir ürün başarıyla teslim edildi!**\nSipariş teslimat işlemi başarıyla tamamlandı.',
+      description: 'Sipariş teslimat işlemi başarıyla tamamlandı. Aşağıda siparişin tüm detaylarını bulabilirsiniz.',
       color: 0x7650E8,
       fields,
       footer: { text: 'VEXSTAR DEVELOPMENT  •  vexstar.com.tr' },
       timestamp: new Date().toISOString(),
     }
-    if (logo) embed.thumbnail = { url: logo }
     if (productImage) embed.image = { url: productImage }
 
     const buttons = []
@@ -104,6 +132,7 @@ async function sendDeliveredPurchaseNotification(orderNo) {
     if (serverUrl) {
       buttons.push({ type: 2, style: 5, label: 'Sunucuya Git', url: serverUrl })
     }
+
     const payload = { embeds: [embed], allowed_mentions: { parse: [] } }
     if (buttons.length) payload.components = [{ type: 1, components: buttons }]
 
@@ -118,7 +147,10 @@ async function sendDeliveredPurchaseNotification(orderNo) {
 
     await Order.updateOne(
       { _id: order._id, discordPurchaseNotifiedAt: null },
-      { $set: { discordPurchaseNotifiedAt: new Date(), discordPurchaseMessageId: data.id || '' }, $unset: { discordPurchaseNotificationClaimedAt: 1 } }
+      {
+        $set: { discordPurchaseNotifiedAt: new Date(), discordPurchaseMessageId: data.id || '' },
+        $unset: { discordPurchaseNotificationClaimedAt: 1 },
+      }
     )
     console.log(`[discord-purchase] ${order.orderNo} teslimat bildirimi gönderildi.`)
     return true
