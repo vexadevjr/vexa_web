@@ -5,10 +5,11 @@ const Order = require('../models/Order')
 const User = require('../models/User')
 const Product = require('../models/Product')
 
-const DISCORD_API = 'https://discord.com/api/v10'
+const DISCORD_API = 'https://discord.com'
 const CLAIM_TTL_MS = 5 * 60 * 1000
 const DISCORD_ID = /^\d{17,20}$/
 const INVITE_URL = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/
+const IS_COMPONENTS_V2 = 1 << 15 // 32768 - Modern kart ve satır içi butonlar için zorunlu bayrak
 
 function text(value, fallback = 'Belirtilmedi', max = 180) {
   const result = String(value == null ? '' : value).trim()
@@ -31,13 +32,25 @@ function fieldValue(order, key) {
 }
 
 async function resolveProductImage(order) {
-  // Prefer the immutable image snapshot stored with the order; older orders may not have it.
   let image = absoluteImageUrl(order.productImage)
   if (!image && order.productSlug) {
     const product = await Product.findOne({ slug: order.productSlug }).select('images').lean()
     image = absoluteImageUrl(product && Array.isArray(product.images) ? product.images[0] : '')
   }
   return image
+}
+
+// 3. görseldeki gibi gri çerçeveli alt başlık kutusu oluşturur
+function sectionBanner(title) {
+  return {
+    type: 17, // Container
+    components: [
+      {
+        type: 10, // Text Display
+        content: `**${title}**`
+      }
+    ]
+  }
 }
 
 async function sendDeliveredPurchaseNotification(orderNo) {
@@ -49,7 +62,6 @@ async function sendDeliveredPurchaseNotification(orderNo) {
 
   const now = new Date()
   const staleClaim = new Date(now.getTime() - CLAIM_TTL_MS)
-  // Keep the existing atomic claim so concurrent admin updates cannot send duplicate notices.
   const order = await Order.findOneAndUpdate(
     {
       orderNo,
@@ -74,67 +86,151 @@ async function sendDeliveredPurchaseNotification(orderNo) {
     const serverId = fieldValue(order, 'discordServerId')
     const serverUrl = INVITE_URL.test(invite)
       ? invite
-      : (DISCORD_ID.test(serverId) ? `https://discord.com/channels/${serverId}` : '')
+      : (DISCORD_ID.test(serverId) ? `https://discord.com{serverId}` : '')
 
     const customerName = text(order.customer && order.customer.name)
-    const discordName = text(order.customer && order.customer.discord)
     const productName = text(order.productName, 'Ürün')
     const months = Number(order.termMonths)
     const term = months > 1 ? `${months} Ay` : (months === 1 ? '1 Ay' : text(order.delivery, 'Tek seferlik', 60))
     const amountValue = Number(order.price)
     const amount = `${Number.isFinite(amountValue) ? amountValue.toLocaleString('tr-TR') : '0'} ${order.currency === 'TRY' ? 'TL' : text(order.currency, '', 12)}`.trim()
-
-    // Real, readable section rows rather than empty spacer fields. This produces a clear
-    // Kateshi-style hierarchy while keeping the embed within Discord's field limits.
-    const fields = [
-      {
-        name: '📋  SİPARİŞ DETAYLARI',
-        value: `**Sipariş No**\n\`${text(order.orderNo, '-', 80)}\`\n\n**İşlem Türü**\n🛒 SATIN ALIM`,
-        inline: false,
-      },
-      {
-        name: '👤  MÜŞTERİ BİLGİLERİ',
-        value: `**Müşteri**\n${customerName}\n\n**Discord**\n${discordName}`,
-        inline: true,
-      },
-      {
-        name: '🔗  HESAP',
-        value: discordId ? `[Discord profilini aç](https://discord.com/users/${discordId})` : 'Discord hesabı bağlı değil',
-        inline: true,
-      },
-      {
-        name: '📦  ÜRÜN DETAYLARI',
-        value: `**Ürün**\n${productName}\n\n**Süre**\n⏳ ${term}\n\n**Tutar**\n💰 **${amount}**\n\n**Durum**\n✅ TESLİM EDİLDİ`,
-        inline: false,
-      },
-    ]
-
     const productImage = await resolveProductImage(order)
-    const embed = {
-      author: {
-        name: 'VEXSTAR  /  SATIN ALIM SİSTEMİ',
-        url: config.siteUrl,
-      },
-      title: '🎉 Yeni Sipariş Başarıyla Teslim Edildi',
-      url: config.siteUrl,
-      description: 'Sipariş teslimat işlemi başarıyla tamamlandı. Aşağıda siparişin tüm detaylarını bulabilirsiniz.',
-      color: 0x7650E8,
-      fields,
-      footer: { text: 'VEXSTAR DEVELOPMENT  •  vexstar.com.tr' },
-      timestamp: new Date().toISOString(),
-    }
-    if (productImage) embed.image = { url: productImage }
 
-    const buttons = []
+    // Marka logonuzun URL'sini buraya ekleyebilirsiniz (Sağ üst köşe küçük görseli)
+    const brandThumbnail = absoluteImageUrl('/images/logo.png') || productImage
+
+    const containerComponents = []
+
+    // 1. ÜST BAŞLIK ALANI (Sağda marka logosu ile)
+    if (brandThumbnail) {
+      containerComponents.push({
+        type: 9, // Section (Metin + Sağda Thumbnail)
+        components: [
+          {
+            type: 10,
+            content: '## Vexstar | Satın Alım Sistemi\n🎉 Yeni bir ürün başarıyla teslim edildi!'
+          }
+        ],
+        accessory: {
+          type: 11, // Thumbnail
+          media: { url: brandThumbnail }
+        }
+      })
+    } else {
+      containerComponents.push({
+        type: 10,
+        content: '## Vexstar | Satın Alım Sistemi\n🎉 Yeni bir ürün başarıyla teslim edildi!'
+      })
+    }
+
+    // 2. SİPARİŞ DETAYLARI BÖLÜMÜ
+    containerComponents.push(sectionBanner('📋  Sipariş Detayları'))
+
+    // Sipariş No + Sağda Kopyalanabilir/Görsel Buton
+    containerComponents.push({
+      type: 9, // Section
+      components: [{ type: 10, content: '🔗 **Sipariş No:**' }],
+      accessory: {
+        type: 2, // Button
+        style: 2, // Gri (Secondary)
+        custom_id: `copy_order_${order.orderNo}`,
+        label: text(order.orderNo, '-', 40)
+      }
+    })
+
+    // İşlem Türü + Sağda Yeşil Durum Butonu
+    containerComponents.push({
+      type: 9,
+      components: [{ type: 10, content: '🛒 **İşlem Türü:**' }],
+      accessory: {
+        type: 2,
+        style: 3, // Yeşil (Success)
+        custom_id: `status_delivered_${order.orderNo}`,
+        label: 'SATIN ALIM • TESLİM EDİLDİ'
+      }
+    })
+
+    // 3. MÜŞTERİ BİLGİLERİ BÖLÜMÜ
+    containerComponents.push(sectionBanner('👤  Müşteri Bilgileri'))
+
+    // Müşteri Adı + Sağda Profile Git Butonu (Link varsa)
     if (discordId) {
-      buttons.push({ type: 2, style: 5, label: 'Müşteri Profilini Aç', url: `https://discord.com/users/${discordId}` })
-    }
-    if (serverUrl) {
-      buttons.push({ type: 2, style: 5, label: 'Sunucuya Git', url: serverUrl })
+      containerComponents.push({
+        type: 9,
+        components: [
+          {
+            type: 10,
+            content: `👑 **Müşteri:**\n🆔 **ID:** \`${discordId}\``
+          }
+        ],
+        accessory: {
+          type: 2,
+          style: 5, // Link Butonu
+          label: customerName.slice(0, 30),
+          url: `https://discord.com{discordId}`
+        }
+      })
+    } else {
+      containerComponents.push({
+        type: 10,
+        content: `👑 **Müşteri:** \`${customerName}\``
+      })
     }
 
-    const payload = { embeds: [embed], allowed_mentions: { parse: [] } }
-    if (buttons.length) payload.components = [{ type: 1, components: buttons }]
+    // Sunucu Satırı + Sağda Sunucuya Git Butonu (Link varsa)
+    if (serverUrl) {
+      containerComponents.push({
+        type: 9,
+        components: [{ type: 10, content: '🌐 **Sunucu:**' }],
+        accessory: {
+          type: 2,
+          style: 5, // Link Butonu
+          label: 'Sunucuya Git',
+          url: serverUrl
+        }
+      })
+    }
+
+    // 4. ÜRÜN DETAYLARI BÖLÜMÜ
+    containerComponents.push(sectionBanner('📦  Ürün Detayları'))
+
+    containerComponents.push({
+      type: 10,
+      content: [
+        `🛠️ **Paket:** \`${productName}\``,
+        `⏳ **Süre:** \`${term}\``,
+        `💰 **Tutar:** \`${amount}\``
+      ].join('\n')
+    })
+
+    // 5. ALT BÜYÜK ÜRÜN GÖRSELİ (Media Gallery)
+    if (productImage) {
+      containerComponents.push({
+        type: 12, // Media Gallery
+        items: [{ media: { url: productImage } }]
+      })
+    }
+
+    // 6. ALT BİLGİ (Footer)
+    containerComponents.push(
+      { type: 14, spacing: 1 }, // İnce ayırıcı çizgi (Separator)
+      {
+        type: 10,
+        content: '-# VEXSTAR DEVELOPMENT • vexstar.com.tr'
+      }
+    )
+
+    const payload = {
+      flags: IS_COMPONENTS_V2, // Modern V2 arayüzünü aktif eder
+      components: [
+        {
+          type: 17, // Ana Dış Kart (Container)
+          accent_color: 0x7650E8, // Vexstar Moru sol şerit
+          components: containerComponents
+        }
+      ],
+      allowed_mentions: { parse: [] }
+    }
 
     const response = await fetch(`${DISCORD_API}/channels/${encodeURIComponent(channelId)}/messages`, {
       method: 'POST',
