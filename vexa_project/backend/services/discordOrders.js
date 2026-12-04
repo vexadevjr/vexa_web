@@ -36,7 +36,6 @@ function fieldValue(order, key) {
   return field && typeof field.value === 'string' ? field.value.trim() : ''
 }
 
-// Sends order-delivery notifications as the configured bot user (never as a webhook).
 async function sendOrderDelivered(order) {
   const token = config.discordBot && config.discordBot.token
   const channelId = String((config.discordBot && config.discordBot.orderChannelId) || '')
@@ -45,6 +44,7 @@ async function sendOrderDelivered(order) {
     return false
   }
 
+  // Müşteri Discord ID ve ürün görselini güvenli şekilde al
   let discordId = ''
   let productImage = absoluteImageUrl(order.productImage)
 
@@ -68,6 +68,7 @@ async function sendOrderDelivered(order) {
     }
   } catch (_) {}
 
+  // Sipariş formundaki sunucu daveti veya sunucu ID bağlantısı
   const invite = fieldValue(order, 'serverInvite')
   const serverId = fieldValue(order, 'discordServerId')
   const serverUrl = INVITE_URL.test(invite)
@@ -86,13 +87,14 @@ async function sendOrderDelivered(order) {
   const amount = money(order.price)
   const brandLogo = absoluteImageUrl('/vexstar-logo.png')
 
-  // 3. görseldeki şık hiyerarşi (Klasik Embed formatında %100 uyumlu)
+  // 3. görseldeki şık hiyerarşi ve bölüm ayrımı (Discord'un %100 desteklediği standart Embed yapısı)
   const fields = [
     {
       name: '📋  Sipariş Detayları',
       value: [
         `🔗 **Sipariş No:** \`${orderNo}\``,
         `🛒 **İşlem Türü:** \`SATIN ALIM\``,
+        `✅ **Durum:** \`TESLİM EDİLDİ\``,
       ].join('\n'),
       inline: false,
     },
@@ -113,7 +115,6 @@ async function sendOrderDelivered(order) {
         `🛠️ **Paket:** \`${productName}\``,
         `⏳ **Süre:** \`${term}\``,
         `💰 **Tutar:** \`${amount}\``,
-        `✅ **Durum:** \`TESLİM EDİLDİ\``,
       ].join('\n'),
       inline: false,
     },
@@ -131,13 +132,13 @@ async function sendOrderDelivered(order) {
   if (brandLogo) embed.thumbnail = { url: brandLogo }
   if (productImage) embed.image = { url: productImage }
 
-  // 3. görseldeki profil ve sunucu butonları (tıklanabilir link butonları)
+  // 3. görseldeki gibi müşteri profiline ve sunucuya doğrudan giden tıklanabilir link butonları
   const buttons = []
   if (discordId) {
     buttons.push({
       type: 2,
       style: 5,
-      label: discordHandle !== 'Belirtilmedi' ? discordHandle.slice(0, 30) : 'Müşteri Profilini Aç',
+      label: discordHandle !== 'Belirtilmedi' ? discordHandle.slice(0, 30) : 'Müşteri Profili',
       url: `https://discord.com{discordId}`,
     })
   }
@@ -154,6 +155,7 @@ async function sendOrderDelivered(order) {
     embeds: [embed],
     allowed_mentions: { parse: [] },
   }
+
   if (buttons.length) {
     payload.components = [{ type: 1, components: buttons }]
   }
@@ -169,6 +171,7 @@ async function sendOrderDelivered(order) {
     const detail = await response.text().catch(() => '')
     throw new Error(`Discord API ${response.status}: ${safe(detail, 300)}`)
   }
+
   return true
 }
 
