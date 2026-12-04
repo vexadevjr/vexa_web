@@ -191,7 +191,7 @@ router.post('/:orderNo/cancel', requireDb, formLimiter, requireAuth, async (req,
 router.get('/u/:discordId', (req, res) => {
   const id = String(req.params.discordId || '')
   if (!/^\d{17,20}$/.test(id)) return res.status(400).send('Geçersiz ID')
-  res.redirect(302, `https://discord.com{id}`)
+  res.redirect(302, `https://discord.com/{id}`)
 })
 
 
