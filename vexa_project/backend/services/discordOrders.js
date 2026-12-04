@@ -12,7 +12,20 @@ const safe = (value, max = 1024) =>
 const money = (value) =>
   `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
 
-// Node.js native https isteği (Render + Cloudflare HTTP/2 fetch failed hatasını aşar)
+// Discord butonlarının kabul edeceği %100 geçerli HTTPS URL doğrulaması
+function validDiscordButtonUrl(raw) {
+  if (!raw || typeof raw !== 'string') return ''
+  try {
+    const cleaned = raw.trim()
+    if (!cleaned || /\s/.test(cleaned)) return ''
+    const parsed = new URL(cleaned)
+    if (parsed.protocol !== 'https:') return ''
+    return parsed.toString()
+  } catch (_) {
+    return ''
+  }
+}
+
 function postToDiscord(channelId, token, payload) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload)
@@ -22,7 +35,7 @@ function postToDiscord(channelId, token, payload) {
         port: 443,
         path: `/api/v10/channels/${channelId}/messages`,
         method: 'POST',
-        family: 4, // IPv4 zorunlu
+        family: 4,
         timeout: 10000,
         headers: {
           Authorization: `Bot ${token}`,
@@ -46,13 +59,8 @@ function postToDiscord(channelId, token, payload) {
       }
     )
 
-    req.on('timeout', () => {
-      req.destroy(new Error('Discord API zaman aşımı (10sn)'))
-    })
-    req.on('error', (err) => {
-      reject(err)
-    })
-
+    req.on('timeout', () => req.destroy(new Error('Discord API zaman aşımı (10sn)')))
+    req.on('error', (err) => reject(err))
     req.write(body)
     req.end()
   })
@@ -74,9 +82,10 @@ async function sendOrderDelivered(order) {
   const inviteVal = inviteField && typeof inviteField.value === 'string' ? inviteField.value.trim() : ''
   const serverIdVal = serverIdField && typeof serverIdField.value === 'string' ? serverIdField.value.trim() : ''
 
-  const serverUrl = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(inviteVal)
+  const rawServerUrl = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(inviteVal)
     ? inviteVal
     : (/^\d{17,20}$/.test(serverIdVal) ? `https://discord.com{serverIdVal}` : '')
+  const serverUrl = validDiscordButtonUrl(rawServerUrl)
 
   let discordId = ''
   try {
@@ -101,9 +110,10 @@ async function sendOrderDelivered(order) {
       }
     }
     if (rawImg) {
-      productImage = rawImg.startsWith('http')
+      const candidate = rawImg.startsWith('http')
         ? rawImg
         : `${siteBase}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
+      productImage = validDiscordButtonUrl(candidate)
     }
   } catch (_) {}
 
@@ -144,27 +154,28 @@ async function sendOrderDelivered(order) {
     },
   ]
 
+  const logoUrl = validDiscordButtonUrl(`${siteBase}/vexstar-logo.png`)
+
   const embed = {
     title: 'Vexstar | Satın Alım Sistemi',
     description: '🎉 Yeni bir ürün başarıyla teslim edildi.\nSipariş teslimat işlemi başarıyla tamamlandı.',
     color: 0x8b5cf6,
-    thumbnail: { url: `${siteBase}/vexstar-logo.png` },
     fields,
     footer: { text: 'VEXSTAR DEVELOPMENT · vexstar.com.tr' },
     timestamp: new Date().toISOString(),
   }
 
-  if (productImage && productImage.startsWith('https://')) {
-    embed.image = { url: productImage }
-  }
+  if (logoUrl) embed.thumbnail = { url: logoUrl }
+  if (productImage) embed.image = { url: productImage }
 
   const buttons = []
-  if (discordId) {
+  const profileUrl = discordId ? validDiscordButtonUrl(`https://discord.com{discordId}`) : ''
+  if (profileUrl) {
     buttons.push({
       type: 2,
       style: 5,
       label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri Profili',
-      url: `https://discord.com{discordId}`,
+      url: profileUrl,
     })
   }
   if (serverUrl) {
