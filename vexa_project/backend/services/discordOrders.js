@@ -1,8 +1,6 @@
 'use strict'
 
 const config = require('../config/appConfig')
-const User = require('../models/User')
-const Product = require('../models/Product')
 
 const DISCORD_API = 'https://discord.com'
 const DISCORD_ID = /^\d{17,20}$/
@@ -34,17 +32,9 @@ function absoluteImageUrl(value) {
 }
 
 function fieldValue(order, key) {
-  const field = (order.fields || []).find((item) => item && item.key === key && !item.secret)
+  const fields = Array.isArray(order.fields) ? order.fields : []
+  const field = fields.find((item) => item && item.key === key && !item.secret)
   return field && typeof field.value === 'string' ? field.value.trim() : ''
-}
-
-async function resolveProductImage(order) {
-  let image = absoluteImageUrl(order.productImage)
-  if (!image && order.productSlug) {
-    const product = await Product.findOne({ slug: order.productSlug }).select('images').lean()
-    image = absoluteImageUrl(product && Array.isArray(product.images) ? product.images[0] : '')
-  }
-  return image
 }
 
 function sectionHeader(title) {
@@ -55,15 +45,42 @@ function sectionHeader(title) {
 }
 
 async function sendOrderDelivered(order) {
+  console.log('[discord:orders] tetiklendi -> sipariş:', order && order.orderNo)
+
   const token = config.discordBot && config.discordBot.token
-  const channelId = config.discordBot && config.discordBot.orderChannelId
-  if (!token || !DISCORD_ID.test(String(channelId || ''))) {
-    console.warn('[discord:orders] skipped: DISCORD_BOT_TOKEN or DISCORD_ORDER_CHANNEL_ID is not configured')
+  const channelId = String((config.discordBot && config.discordBot.orderChannelId) || '')
+  if (!token || !DISCORD_ID.test(channelId)) {
+    console.warn('[discord:orders] atlandı: DISCORD_BOT_TOKEN veya DISCORD_ORDER_CHANNEL_ID geçersiz.')
     return false
   }
 
-  const user = order.user ? await User.findById(order.user).select('discordId').lean() : null
-  const discordId = user && DISCORD_ID.test(String(user.discordId || '')) ? String(user.discordId) : ''
+  // Veritabanı sorgularını güvenli şekilde yap (hata olursa fonksiyonu çökertmesin)
+  let discordId = ''
+  let productImage = absoluteImageUrl(order.productImage)
+
+  try {
+    if (order.user) {
+      const User = require('../models/User')
+      const user = await User.findById(order.user).select('discordId').lean()
+      if (user && DISCORD_ID.test(String(user.discordId || ''))) {
+        discordId = String(user.discordId)
+      }
+    }
+  } catch (e) {
+    console.warn('[discord:orders] User sorgusu atlandı:', e.message)
+  }
+
+  try {
+    if (!productImage && order.productSlug) {
+      const Product = require('../models/Product')
+      const product = await Product.findOne({ slug: order.productSlug }).select('images').lean()
+      if (product && Array.isArray(product.images) && product.images[0]) {
+        productImage = absoluteImageUrl(product.images[0])
+      }
+    }
+  } catch (e) {
+    console.warn('[discord:orders] Product sorgusu atlandı:', e.message)
+  }
 
   const invite = fieldValue(order, 'serverInvite')
   const serverId = fieldValue(order, 'discordServerId')
@@ -81,8 +98,6 @@ async function sendOrderDelivered(order) {
   const months = Math.max(1, Number(order.termMonths) || 1)
   const term = `${months} Ay`
   const amount = money(order.price)
-
-  const productImage = await resolveProductImage(order)
   const brandLogo = absoluteImageUrl('/vexstar-logo.png')
 
   // --- 1. YÖNTEM: COMPONENTS V2 (3. Görseldeki Tasarım) ---
@@ -216,7 +231,10 @@ async function sendOrderDelivered(order) {
     signal: AbortSignal.timeout(8000),
   })
 
-  if (v2Res.ok) return true
+  if (v2Res.ok) {
+    console.log('[discord:orders] Components V2 mesajı başarıyla gönderildi!')
+    return true
+  }
 
   const v2Err = await v2Res.text().catch(() => '')
   console.error(`[discord:orders] V2 Hatası (${v2Res.status}), yedek tasarıma geçiliyor:`, v2Err)
@@ -271,6 +289,7 @@ async function sendOrderDelivered(order) {
     throw new Error(`Discord API ${fbRes.status}: ${safe(detail, 300)}`)
   }
 
+  console.log('[discord:orders] Yedek Embed mesajı başarıyla gönderildi!')
   return true
 }
 
