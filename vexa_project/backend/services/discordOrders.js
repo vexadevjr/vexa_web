@@ -1,7 +1,6 @@
 'use strict'
-const dns = require('dns')
-dns.setDefaultResultOrder('ipv4first')
 
+const https = require('https')
 const config = require('../config/appConfig')
 
 const safe = (value, max = 1024) =>
@@ -13,7 +12,52 @@ const safe = (value, max = 1024) =>
 const money = (value) =>
   `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
 
-// Sends order-delivery notifications as the configured bot user (never as a webhook).
+// Node.js native https isteği (Render + Cloudflare HTTP/2 fetch failed hatasını aşar)
+function postToDiscord(channelId, token, payload) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(payload)
+    const req = https.request(
+      {
+        hostname: 'discord.com',
+        port: 443,
+        path: `/api/v10/channels/${channelId}/messages`,
+        method: 'POST',
+        family: 4, // IPv4 zorunlu
+        timeout: 10000,
+        headers: {
+          Authorization: `Bot ${token}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          'User-Agent': 'DiscordBot (https://vexstar.com.tr, 1.0)',
+        },
+      },
+      (res) => {
+        let data = ''
+        res.on('data', (chunk) => {
+          data += chunk
+        })
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve(data)
+          } else {
+            reject(new Error(`Discord API ${res.statusCode}: ${safe(data, 300)}`))
+          }
+        })
+      }
+    )
+
+    req.on('timeout', () => {
+      req.destroy(new Error('Discord API zaman aşımı (10sn)'))
+    })
+    req.on('error', (err) => {
+      reject(err)
+    })
+
+    req.write(body)
+    req.end()
+  })
+}
+
 async function sendOrderDelivered(order) {
   const token = config.discordBot.token
   const channelId = config.discordBot.orderChannelId
@@ -25,7 +69,6 @@ async function sendOrderDelivered(order) {
   const customer = order.customer || {}
   const fieldsList = Array.isArray(order.fields) ? order.fields : []
 
-  // Sipariş formundan sunucu davet linki veya sunucu ID bilgisini al
   const inviteField = fieldsList.find((f) => f && f.key === 'serverInvite' && !f.secret)
   const serverIdField = fieldsList.find((f) => f && f.key === 'discordServerId' && !f.secret)
   const inviteVal = inviteField && typeof inviteField.value === 'string' ? inviteField.value.trim() : ''
@@ -35,7 +78,6 @@ async function sendOrderDelivered(order) {
     ? inviteVal
     : (/^\d{17,20}$/.test(serverIdVal) ? `https://discord.com{serverIdVal}` : '')
 
-  // Müşteri Discord ID bilgisini güvenli şekilde al
   let discordId = ''
   try {
     if (order.user) {
@@ -47,7 +89,6 @@ async function sendOrderDelivered(order) {
     }
   } catch (_) {}
 
-  // Ürün görselini yalnızca herkese açık geçerli https:// ise ekle
   const siteBase = (config.siteUrl || 'https://vexstar.com.tr').replace(/\/+$/, '')
   let productImage = ''
   try {
@@ -73,7 +114,6 @@ async function sendOrderDelivered(order) {
   const term = `${Math.max(1, Number(order.termMonths) || 1)} Ay`
   const amount = money(order.price)
 
-  // 3. görseldeki bölüm hiyerarşisi (Sipariş Detayları -> Müşteri Bilgileri -> Ürün Detayları)
   const fields = [
     {
       name: '📋  Sipariş Detayları',
@@ -118,7 +158,6 @@ async function sendOrderDelivered(order) {
     embed.image = { url: productImage }
   }
 
-  // 3. görseldeki tıklanabilir profil ve sunucu butonları
   const buttons = []
   if (discordId) {
     buttons.push({
@@ -145,17 +184,7 @@ async function sendOrderDelivered(order) {
     payload.components = [{ type: 1, components: buttons }]
   }
 
-  const response = await fetch(`https://discord.com{channelId}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(8000),
-  })
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw new Error(`Discord API ${response.status}: ${safe(detail, 300)}`)
-  }
+  await postToDiscord(channelId, token, payload)
   return true
 }
 
