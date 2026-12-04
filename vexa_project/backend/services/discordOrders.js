@@ -2,92 +2,68 @@
 
 const config = require('../config/appConfig')
 
-const DISCORD_API = 'https://discord.com'
-const DISCORD_ID = /^\d{17,20}$/
-const INVITE_URL = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/
+const safe = (value, max = 1024) => String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) || '—'
+const money = (value) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
 
-const safe = (value, max = 256) =>
-  String(value == null ? '' : value)
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .trim()
-    .slice(0, max) || 'Belirtilmedi'
-
-const money = (value) =>
-  `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
-
-function absoluteImageUrl(value) {
-  if (!value || typeof value !== 'string') return ''
-  try {
-    const base = config.publicUrl || config.siteUrl || ''
-    if (!base && !value.startsWith('http')) return ''
-    const url = new URL(value, base ? `${base.replace(/\/$/, '')}/` : undefined)
-    if (url.protocol !== 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-      return ''
-    }
-    return url.toString()
-  } catch (_) {
-    return ''
-  }
-}
-
-function fieldValue(order, key) {
-  const fields = Array.isArray(order.fields) ? order.fields : []
-  const field = fields.find((item) => item && item.key === key && !item.secret)
-  return field && typeof field.value === 'string' ? field.value.trim() : ''
-}
-
+// Sends order-delivery notifications as the configured bot user (never as a webhook).
 async function sendOrderDelivered(order) {
-  const token = config.discordBot && config.discordBot.token
-  const channelId = String((config.discordBot && config.discordBot.orderChannelId) || '')
-  if (!token || !DISCORD_ID.test(channelId)) {
+  const token = config.discordBot.token
+  const channelId = config.discordBot.orderChannelId
+  if (!token || !/^\d{17,20}$/.test(channelId)) {
     console.warn('[discord:orders] skipped: DISCORD_BOT_TOKEN or DISCORD_ORDER_CHANNEL_ID is not configured')
     return false
   }
 
-  // Müşteri Discord ID ve ürün görselini güvenli şekilde al
-  let discordId = ''
-  let productImage = absoluteImageUrl(order.productImage)
+  const customer = order.customer || {}
+  const fieldsList = Array.isArray(order.fields) ? order.fields : []
 
+  // Sipariş formundaki sunucu davet linki veya sunucu ID bilgisini çek
+  const inviteField = fieldsList.find((f) => f && f.key === 'serverInvite' && !f.secret)
+  const serverIdField = fieldsList.find((f) => f && f.key === 'discordServerId' && !f.secret)
+  const inviteVal = inviteField && typeof inviteField.value === 'string' ? inviteField.value.trim() : ''
+  const serverIdVal = serverIdField && typeof serverIdField.value === 'string' ? serverIdField.value.trim() : ''
+
+  const serverUrl = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/.test(inviteVal)
+    ? inviteVal
+    : (/^\d{17,20}$/.test(serverIdVal) ? `https://discord.com{serverIdVal}` : '')
+
+  // Müşterinin Discord ID'sini güvenli şekilde bul
+  let discordId = ''
   try {
     if (order.user) {
       const User = require('../models/User')
-      const user = await User.findById(order.user).select('discordId').lean()
-      if (user && DISCORD_ID.test(String(user.discordId || ''))) {
-        discordId = String(user.discordId)
+      const u = await User.findById(order.user).select('discordId').lean()
+      if (u && /^\d{17,20}$/.test(String(u.discordId || ''))) {
+        discordId = String(u.discordId)
       }
     }
   } catch (_) {}
 
+  // Ürün kapak görselini ve marka logosunu çöz
+  const baseUrl = (config.publicUrl || 'https://vexstar.com.tr').replace(/\/$/, '')
+  let rawProductImg = order.productImage || ''
   try {
-    if (!productImage && order.productSlug) {
+    if (!rawProductImg && order.productSlug) {
       const Product = require('../models/Product')
-      const product = await Product.findOne({ slug: order.productSlug }).select('images').lean()
-      if (product && Array.isArray(product.images) && product.images[0]) {
-        productImage = absoluteImageUrl(product.images[0])
+      const prod = await Product.findOne({ slug: order.productSlug }).select('images').lean()
+      if (prod && Array.isArray(prod.images) && prod.images[0]) {
+        rawProductImg = prod.images[0]
       }
     }
   } catch (_) {}
 
-  // Sipariş formundaki sunucu daveti veya sunucu ID bağlantısı
-  const invite = fieldValue(order, 'serverInvite')
-  const serverId = fieldValue(order, 'discordServerId')
-  const serverUrl = INVITE_URL.test(invite)
-    ? invite
-    : DISCORD_ID.test(serverId)
-      ? `https://discord.com{serverId}`
-      : ''
+  const productImage = rawProductImg
+    ? (rawProductImg.startsWith('http') ? rawProductImg : `${baseUrl}${rawProductImg.startsWith('/') ? '' : '/'}${rawProductImg}`)
+    : ''
 
-  const customer = order.customer || {}
+  const orderNo = safe(order.orderNo, 80)
   const customerName = safe(customer.name, 100)
   const discordHandle = safe(customer.discord, 100)
   const productName = safe(order.productName, 180)
-  const orderNo = safe(order.orderNo, 80)
-  const months = Math.max(1, Number(order.termMonths) || 1)
-  const term = `${months} Ay`
+  const term = `${Math.max(1, Number(order.termMonths) || 1)} Ay`
   const amount = money(order.price)
-  const brandLogo = absoluteImageUrl('/vexstar-logo.png')
 
-  // 3. görseldeki şık hiyerarşi ve bölüm ayrımı (Discord'un %100 desteklediği standart Embed yapısı)
+  // 3. görseldeki şık hiyerarşi (Sipariş Detayları -> Müşteri Bilgileri -> Ürün Detayları)
   const fields = [
     {
       name: '📋  Sipariş Detayları',
@@ -104,9 +80,7 @@ async function sendOrderDelivered(order) {
         `👑 **Müşteri:** \`${customerName}\``,
         discordId ? `🆔 **ID:** \`${discordId}\`` : `💬 **Discord:** \`${discordHandle}\``,
         serverUrl ? `🌐 **Sunucu:** [Sunucuya Git](${serverUrl})` : null,
-      ]
-        .filter(Boolean)
-        .join('\n'),
+      ].filter(Boolean).join('\n'),
       inline: false,
     },
     {
@@ -124,21 +98,23 @@ async function sendOrderDelivered(order) {
     title: 'Vexstar | Satın Alım Sistemi',
     description: '🎉 Yeni bir ürün başarıyla teslim edildi.\nSipariş teslimat işlemi başarıyla tamamlandı.',
     color: 0x8b5cf6,
+    thumbnail: { url: `${baseUrl}/vexstar-logo.png` },
     fields,
     footer: { text: 'VEXSTAR DEVELOPMENT · vexstar.com.tr' },
     timestamp: new Date().toISOString(),
   }
 
-  if (brandLogo) embed.thumbnail = { url: brandLogo }
-  if (productImage) embed.image = { url: productImage }
+  if (productImage) {
+    embed.image = { url: productImage }
+  }
 
-  // 3. görseldeki gibi müşteri profiline ve sunucuya doğrudan giden tıklanabilir link butonları
+  // 3. görseldeki gibi tıklanabilir Müşteri Profili ve Sunucu butonları
   const buttons = []
   if (discordId) {
     buttons.push({
       type: 2,
       style: 5,
-      label: discordHandle !== 'Belirtilmedi' ? discordHandle.slice(0, 30) : 'Müşteri Profili',
+      label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri Profili',
       url: `https://discord.com{discordId}`,
     })
   }
@@ -151,16 +127,12 @@ async function sendOrderDelivered(order) {
     })
   }
 
-  const payload = {
-    embeds: [embed],
-    allowed_mentions: { parse: [] },
-  }
-
+  const payload = { embeds: [embed], allowed_mentions: { parse: [] } }
   if (buttons.length) {
     payload.components = [{ type: 1, components: buttons }]
   }
 
-  const response = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
+  const response = await fetch(`https://discord.com{channelId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -171,7 +143,6 @@ async function sendOrderDelivered(order) {
     const detail = await response.text().catch(() => '')
     throw new Error(`Discord API ${response.status}: ${safe(detail, 300)}`)
   }
-
   return true
 }
 
