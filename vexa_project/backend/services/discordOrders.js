@@ -27,23 +27,27 @@ function validDiscordButtonUrl(raw) {
   }
 }
 
-function postToDiscord(channelId, token, payload) {
+function discordRequest(method, path, token, payload = null) {
   return new Promise((resolve, reject) => {
-    const body = JSON.stringify(payload)
+    const body = payload ? JSON.stringify(payload) : null
+    const headers = {
+      Authorization: `Bot ${token}`,
+      'User-Agent': 'DiscordBot (https://vexstar.com.tr, 1.0)',
+    }
+    if (body) {
+      headers['Content-Type'] = 'application/json'
+      headers['Content-Length'] = Buffer.byteLength(body)
+    }
+
     const req = https.request(
       {
         hostname: 'discord.com',
         port: 443,
-        path: `/api/v10/channels/${channelId}/messages`,
-        method: 'POST',
+        path,
+        method,
         family: 4,
         timeout: 10000,
-        headers: {
-          Authorization: `Bot ${token}`,
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(body),
-          'User-Agent': 'DiscordBot (https://vexstar.com.tr, 1.0)',
-        },
+        headers,
       },
       (res) => {
         let data = ''
@@ -62,7 +66,7 @@ function postToDiscord(channelId, token, payload) {
 
     req.on('timeout', () => req.destroy(new Error('Discord API zaman aşımı (10sn)')))
     req.on('error', (err) => reject(err))
-    req.write(body)
+    if (body) req.write(body)
     req.end()
   })
 }
@@ -96,11 +100,21 @@ async function sendOrderDelivered(order) {
     if (order.user) {
       const User = require('../models/User')
       const u = await User.findById(order.user).select('discordId').lean()
-      if (u && /^\d{17,20}$/.test(String(u.discordId || ''))) {
-        discordId = String(u.discordId)
+      if (u && /^\d{17,20}$/.test(String(u.discordId || '').trim())) {
+        discordId = String(u.discordId).trim()
       }
     }
   } catch (_) {}
+
+  // Discord API'den müşterinin güncel GÖRÜNEN ADINI (global_name) canlı çek
+  let discordDisplayName = ''
+  if (discordId) {
+    try {
+      const rawUser = await discordRequest('GET', `/api/v10/users/${discordId}`, token)
+      const userObj = JSON.parse(rawUser)
+      discordDisplayName = safe(userObj.global_name || userObj.username, 30)
+    } catch (_) {}
+  }
 
   const siteBase = (config.siteUrl || 'https://vexstar.com.tr').replace(/\/+$/, '')
   let productImage = ''
@@ -128,12 +142,17 @@ async function sendOrderDelivered(order) {
   const amount = money(order.price)
   const logoUrl = validDiscordButtonUrl(`${siteBase}/vexstar-logo.png`)
 
-  // Satın alınan ürünün doğrudan sayfa linki
   const slug = String(order.productSlug || '').trim()
   const productUrl = slug ? `${siteBase}/urun/${encodeURIComponent(slug)}` : siteBase
   const headerText = `## [Vexstar | Satın Alım Sistemi](${productUrl})`
 
-  const clickableProfileUrl = discordId ? `${siteBase}/api/orders/u/${discordId}` : ''
+  // Butonda gösterilecek isim: Önce Discord Görünen Adı (global_name), yoksa hesap adı
+  const buttonLabel = discordDisplayName && discordDisplayName !== '—'
+    ? discordDisplayName
+    : (customerName !== '—' ? customerName.slice(0, 30) : discordHandle.slice(0, 30))
+
+  // Discord uygulamasının tarayıcı açmadan doğrudan kendi içinde yakaladığı profil URL'si
+  const inAppProfileUrl = discordId ? `https://discord.com{discordId}` : ''
 
   const cardComponents = []
 
@@ -149,44 +168,29 @@ async function sendOrderDelivered(order) {
 
   cardComponents.push(bannerBlock('📋', 'Sipariş Detayları'))
 
-  // Pasif Gri Sipariş No Butonu
   cardComponents.push({
     type: 9,
     components: [{ type: 10, content: '🔗 **Sipariş No:**' }],
-    accessory: {
-      type: 2,
-      style: 2,
-      custom_id: `vx_ord_${orderNo}`,
-      label: orderNo,
-      disabled: true,
-    },
+    accessory: { type: 2, style: 2, custom_id: `vx_ord_${orderNo}`, label: orderNo, disabled: true },
   })
 
-  // Pasif Yeşil "SİPARİŞ" Butonu
   cardComponents.push({
     type: 9,
     components: [{ type: 10, content: '🛒 **İşlem Türü:**' }],
-    accessory: {
-      type: 2,
-      style: 3,
-      custom_id: `vx_sts_${orderNo}`,
-      label: 'SİPARİŞ',
-      disabled: true,
-    },
+    accessory: { type: 2, style: 3, custom_id: `vx_sts_${orderNo}`, label: 'SİPARİŞ', disabled: true },
   })
 
-  cardComponents.push({ type: 14, divider: true, spacing: 1 })
   cardComponents.push(bannerBlock('👤', 'Müşteri Bilgileri'))
 
-  if (clickableProfileUrl) {
+  if (inAppProfileUrl) {
     cardComponents.push({
       type: 9,
       components: [{ type: 10, content: `👑 **Müşteri:**\n🆔 **ID:** \`${discordId}\`` }],
       accessory: {
         type: 2,
         style: 5,
-        label: discordHandle !== '—' ? discordHandle.slice(0, 30) : customerName.slice(0, 30),
-        url: clickableProfileUrl,
+        label: buttonLabel,
+        url: inAppProfileUrl,
       },
     })
   } else {
@@ -197,7 +201,7 @@ async function sendOrderDelivered(order) {
         type: 2,
         style: 2,
         custom_id: `vx_usr_${orderNo}`,
-        label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri',
+        label: buttonLabel,
         disabled: true,
       },
     })
@@ -211,7 +215,6 @@ async function sendOrderDelivered(order) {
     })
   }
 
-  cardComponents.push({ type: 14, divider: true, spacing: 1 })
   cardComponents.push(bannerBlock('📦', 'Ürün Detayları'))
 
   cardComponents.push({
@@ -234,7 +237,20 @@ async function sendOrderDelivered(order) {
     allowed_mentions: { parse: [] },
   }
 
-  await postToDiscord(channelId, token, v2Payload)
+  try {
+    await discordRequest('POST', `/api/v10/channels/${channelId}/messages`, token, v2Payload)
+  } catch (err) {
+    // Discord API /users/ URL'sini engellerse otomatik olarak site köprüsüne düşer
+    if (String(err.message).includes('URL_TYPE_INVALID_URL') && discordId) {
+      const idx = cardComponents.findIndex((c) => c.accessory && c.accessory.url === inAppProfileUrl)
+      if (idx !== -1) {
+        cardComponents[idx].accessory.url = `${siteBase}/api/orders/u/${discordId}`
+        await discordRequest('POST', `/api/v10/channels/${channelId}/messages`, token, v2Payload)
+        return true
+      }
+    }
+    throw err
+  }
   return true
 }
 
