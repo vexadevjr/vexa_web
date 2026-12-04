@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, ExternalLink, Plus, Save, Search, Trash2, UsersRound, RefreshCw, UserRound } from 'lucide-react'
+import { ExternalLink, Plus, Save, Search, Trash2, UsersRound, RefreshCw, UserRound } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { Card, Btn, Empty, TextField, SelectField, ColorField, CheckField, useToast } from './ui.jsx'
 
 const PRESETS = ['#9b7bff', '#5865f2', '#22c55e', '#06b6d4', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#e5e7eb']
 const makeId = () => `team-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-const blank = () => ({ id: makeId(), discordId: '', role: '', roleId: '', roleMode: 'manual', roleColor: '#9b7bff', enabled: true })
+const blank = () => ({ id: makeId(), discordId: '', role: '', roleId: '', roleMode: 'discord', roleColor: '', enabled: true })
 
 export default function TeamAdmin() {
   const [rows, setRows] = useState([])
@@ -27,11 +27,13 @@ export default function TeamAdmin() {
   }, [push])
 
   const update = (i, key, value) => setRows((old) => old.map((row, n) => n === i ? { ...row, [key]: value } : row))
-  const move = (i, delta) => setRows((old) => {
+  const updateById = (id, key, value) => setRows((old) => old.map((row) => row.id === id ? { ...row, [key]: value } : row))
+  const moveTo = (id, targetIndex) => setRows((old) => {
+    const from = old.findIndex((item) => item.id === id)
+    if (from < 0 || targetIndex < 0 || targetIndex >= old.length || from === targetIndex) return old
     const next = old.slice()
-    const target = i + delta
-    if (target < 0 || target >= next.length) return old
-    ;[next[i], next[target]] = [next[target], next[i]]
+    const [item] = next.splice(from, 1)
+    next.splice(targetIndex, 0, item)
     return next
   })
 
@@ -40,6 +42,7 @@ export default function TeamAdmin() {
   }
 
   function removeMember(id) {
+    if (typeof window !== 'undefined' && !window.confirm('Bu ekip üyesini kaldırmak istiyor musunuz?')) return
     setRows((current) => current.filter((member) => member.id !== id))
     setProfiles((current) => { const next = { ...current }; delete next[id]; return next })
     setRoleOptions((current) => { const next = { ...current }; delete next[id]; return next })
@@ -54,11 +57,11 @@ export default function TeamAdmin() {
       const data = await admin.teamDiscord(id)
       setProfiles((v) => ({ ...v, [member.id]: data.profile }))
       setRoleOptions((v) => ({ ...v, [member.id]: data.roles || [] }))
-      const firstRole = (data.roles || []).find((r) => r.id === member.roleId) || (data.roles || []).find((r) => r.assigned) || (data.roles || [])[0]
+      const firstRole = (data.roles || []).find((r) => r.id === member.roleId) || (data.roles || []).find((r) => r.assigned && r.color !== '#9b7bff') || (data.roles || []).find((r) => r.assigned) || (data.roles || [])[0]
       if (member.roleMode === 'discord' && firstRole) {
-        update(i, 'roleId', firstRole.id)
-        update(i, 'role', firstRole.name)
-        if (!member.roleColor || member.roleColor === '#9b7bff') update(i, 'roleColor', firstRole.color || '#9b7bff')
+        updateById(member.id, 'roleId', firstRole.id)
+        updateById(member.id, 'role', firstRole.name)
+        updateById(member.id, 'roleColor', firstRole.color || '#9b7bff')
       }
       push('Discord profili ve sunucudaki roller yüklendi.')
     } catch (e) { push(e.message, 'err') }
@@ -100,10 +103,14 @@ export default function TeamAdmin() {
               <section key={row.id} className="rounded-2xl border border-vx-line bg-vx-surface/60 p-4 sm:p-5">
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-white"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-vx-accent/15 text-vx-accent-text"><UsersRound className="h-4 w-4" /></span><span>Ekip üyesi {i + 1}</span></div>
-                  <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-end">
-                    <Btn variant="ghost" className="h-9 min-w-0 px-2 text-xs sm:px-3" onClick={() => move(i, -1)} disabled={i === 0} title="Bir sıra yukarı taşı"><ArrowUp className="h-4 w-4 shrink-0" /><span>Yukarı</span></Btn>
-                    <Btn variant="ghost" className="h-9 min-w-0 px-2 text-xs sm:px-3" onClick={() => move(i, 1)} disabled={i === rows.length - 1} title="Bir sıra aşağı taşı"><ArrowDown className="h-4 w-4 shrink-0" /><span>Aşağı</span></Btn>
-                    <Btn variant="danger" className="h-9 min-w-0 px-2 text-xs sm:px-3" onClick={() => removeMember(row.id)} title="Bu ekip üyesini listeden kaldır"><Trash2 className="h-4 w-4 shrink-0" /><span>Üyeyi sil</span></Btn>
+                  <div className="flex items-center gap-2">
+                    <label className="flex items-center gap-2 rounded-lg border border-vx-line bg-vx-card px-3 py-2 text-xs text-vx-muted">
+                      <span>Sıra</span>
+                      <select aria-label={`${i + 1}. üyenin sırası`} value={i} onChange={(e) => moveTo(row.id, Number(e.target.value))} className="max-w-16 bg-transparent text-sm font-semibold text-white outline-none">
+                        {rows.map((_, index) => <option key={index} value={index} className="bg-vx-card">{index + 1}</option>)}
+                      </select>
+                    </label>
+                    <Btn variant="danger" className="h-9 px-3 text-xs" onClick={() => removeMember(row.id)} title="Bu ekip üyesini listeden kaldır"><Trash2 className="h-4 w-4" /><span>Kaldır</span></Btn>
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -120,9 +127,9 @@ export default function TeamAdmin() {
                       </div>
                     )}
                   </div>
-                  <SelectField label="Rol kaynağı" value={row.roleMode || 'manual'} onChange={(v) => update(i, 'roleMode', v)} options={[[ 'manual', 'Manuel rol' ], [ 'discord', 'Discord sunucusundan seç' ]]} />
+                  <SelectField label="Rol kaynağı" value={row.roleMode || 'manual'} onChange={(v) => { update(i, 'roleMode', v); if (v === 'discord' && roles.length) { const selected = roles.find((r) => r.id === row.roleId) || roles.find((r) => r.assigned && r.color !== '#9b7bff') || roles.find((r) => r.assigned) || roles[0]; if (selected) { update(i, 'roleId', selected.id); update(i, 'role', selected.name); update(i, 'roleColor', selected.color || '#9b7bff') } } }} options={[[ 'manual', 'Manuel rol' ], [ 'discord', 'Discord sunucusundan seç' ]]} />
                   {row.roleMode === 'discord' && roles.length > 0 ? (
-                    <SelectField label="Sunucu rolü" value={row.roleId || ''} onChange={(id) => { const r = roles.find((x) => x.id === id); update(i, 'roleId', id); update(i, 'role', r?.name || ''); if (r?.color) update(i, 'roleColor', r.color) }} options={roles.map((r) => [r.id, `${r.name}${r.assigned ? ' · Üyede' : ''}`])} />
+                    <SelectField label="Sunucu rolü" value={row.roleId || ''} onChange={(id) => { const r = roles.find((x) => x.id === id); update(i, 'roleId', id); update(i, 'role', r?.name || ''); update(i, 'roleColor', r?.color || '#9b7bff') }} options={roles.map((r) => [r.id, `${r.name}${r.assigned ? ' · Üyede' : ''}`])} />
                   ) : (
                     <TextField label="Görünen rol adı" value={row.role} onChange={(v) => update(i, 'role', v)} max={60} placeholder="Örn. Founder / Developer" />
                   )}
