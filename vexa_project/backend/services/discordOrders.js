@@ -2,8 +2,14 @@
 
 const config = require('../config/appConfig')
 
-const safe = (value, max = 1024) => String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) || '—'
-const money = (value) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
+const safe = (value, max = 1024) =>
+  String(value == null ? '' : value)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, max) || '—'
+
+const money = (value) =>
+  `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
 
 // Sends order-delivery notifications as the configured bot user (never as a webhook).
 async function sendOrderDelivered(order) {
@@ -17,7 +23,7 @@ async function sendOrderDelivered(order) {
   const customer = order.customer || {}
   const fieldsList = Array.isArray(order.fields) ? order.fields : []
 
-  // Sipariş formundaki sunucu davet linki veya sunucu ID bilgisini çek
+  // Sipariş formundan sunucu davet linki veya sunucu ID bilgisini al
   const inviteField = fieldsList.find((f) => f && f.key === 'serverInvite' && !f.secret)
   const serverIdField = fieldsList.find((f) => f && f.key === 'discordServerId' && !f.secret)
   const inviteVal = inviteField && typeof inviteField.value === 'string' ? inviteField.value.trim() : ''
@@ -27,7 +33,7 @@ async function sendOrderDelivered(order) {
     ? inviteVal
     : (/^\d{17,20}$/.test(serverIdVal) ? `https://discord.com{serverIdVal}` : '')
 
-  // Müşterinin Discord ID'sini güvenli şekilde bul
+  // Müşteri Discord ID bilgisini güvenli şekilde al
   let discordId = ''
   try {
     if (order.user) {
@@ -39,22 +45,24 @@ async function sendOrderDelivered(order) {
     }
   } catch (_) {}
 
-  // Ürün kapak görselini ve marka logosunu çöz
-  const baseUrl = (config.publicUrl || 'https://vexstar.com.tr').replace(/\/$/, '')
-  let rawProductImg = order.productImage || ''
+  // Ürün görselini yalnızca herkese açık geçerli https:// ise ekle
+  const siteBase = (config.siteUrl || 'https://vexstar.com.tr').replace(/\/+$/, '')
+  let productImage = ''
   try {
-    if (!rawProductImg && order.productSlug) {
+    let rawImg = order.productImage || ''
+    if (!rawImg && order.productSlug) {
       const Product = require('../models/Product')
       const prod = await Product.findOne({ slug: order.productSlug }).select('images').lean()
       if (prod && Array.isArray(prod.images) && prod.images[0]) {
-        rawProductImg = prod.images[0]
+        rawImg = prod.images[0]
       }
     }
+    if (rawImg) {
+      productImage = rawImg.startsWith('http')
+        ? rawImg
+        : `${siteBase}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`
+    }
   } catch (_) {}
-
-  const productImage = rawProductImg
-    ? (rawProductImg.startsWith('http') ? rawProductImg : `${baseUrl}${rawProductImg.startsWith('/') ? '' : '/'}${rawProductImg}`)
-    : ''
 
   const orderNo = safe(order.orderNo, 80)
   const customerName = safe(customer.name, 100)
@@ -63,7 +71,7 @@ async function sendOrderDelivered(order) {
   const term = `${Math.max(1, Number(order.termMonths) || 1)} Ay`
   const amount = money(order.price)
 
-  // 3. görseldeki şık hiyerarşi (Sipariş Detayları -> Müşteri Bilgileri -> Ürün Detayları)
+  // 3. görseldeki bölüm hiyerarşisi (Sipariş Detayları -> Müşteri Bilgileri -> Ürün Detayları)
   const fields = [
     {
       name: '📋  Sipariş Detayları',
@@ -98,17 +106,17 @@ async function sendOrderDelivered(order) {
     title: 'Vexstar | Satın Alım Sistemi',
     description: '🎉 Yeni bir ürün başarıyla teslim edildi.\nSipariş teslimat işlemi başarıyla tamamlandı.',
     color: 0x8b5cf6,
-    thumbnail: { url: `${baseUrl}/vexstar-logo.png` },
+    thumbnail: { url: `${siteBase}/vexstar-logo.png` },
     fields,
     footer: { text: 'VEXSTAR DEVELOPMENT · vexstar.com.tr' },
     timestamp: new Date().toISOString(),
   }
 
-  if (productImage) {
+  if (productImage && productImage.startsWith('https://')) {
     embed.image = { url: productImage }
   }
 
-  // 3. görseldeki gibi tıklanabilir Müşteri Profili ve Sunucu butonları
+  // 3. görseldeki tıklanabilir profil ve sunucu butonları
   const buttons = []
   if (discordId) {
     buttons.push({
@@ -127,7 +135,10 @@ async function sendOrderDelivered(order) {
     })
   }
 
-  const payload = { embeds: [embed], allowed_mentions: { parse: [] } }
+  const payload = {
+    embeds: [embed],
+    allowed_mentions: { parse: [] },
+  }
   if (buttons.length) {
     payload.components = [{ type: 1, components: buttons }]
   }
