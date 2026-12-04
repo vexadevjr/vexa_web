@@ -102,7 +102,6 @@ async function sendOrderDelivered(order) {
     }
   } catch (_) {}
 
-  const profileUrl = discordId ? `https://discord.com{discordId}` : ''
   const siteBase = (config.siteUrl || 'https://vexstar.com.tr').replace(/\/+$/, '')
   let productImage = ''
   try {
@@ -128,6 +127,9 @@ async function sendOrderDelivered(order) {
   const term = `${Math.max(1, Number(order.termMonths) || 1)} Ay`
   const amount = money(order.price)
   const logoUrl = validDiscordButtonUrl(`${siteBase}/vexstar-logo.png`)
+
+  // Discord API'nin link butonlarında kabul ettiği resmi profil yönlendirme URL'si
+  const clickableProfileUrl = discordId ? `https://discordapp.com{discordId}` : ''
 
   const cardComponents = []
 
@@ -158,7 +160,7 @@ async function sendOrderDelivered(order) {
   cardComponents.push({ type: 14, divider: true, spacing: 1 })
   cardComponents.push(bannerBlock('👤', 'Müşteri Bilgileri'))
 
-  if (profileUrl) {
+  if (clickableProfileUrl) {
     cardComponents.push({
       type: 9,
       components: [{ type: 10, content: `👑 **Müşteri:**\n🆔 **ID:** \`${discordId}\`` }],
@@ -166,11 +168,20 @@ async function sendOrderDelivered(order) {
         type: 2,
         style: 5,
         label: discordHandle !== '—' ? discordHandle.slice(0, 30) : customerName.slice(0, 30),
-        url: profileUrl,
+        url: clickableProfileUrl,
       },
     })
   } else {
-    cardComponents.push({ type: 10, content: `👑 **Müşteri:** \`${customerName}\`\n💬 **Discord:** \`${discordHandle}\`` })
+    cardComponents.push({
+      type: 9,
+      components: [{ type: 10, content: `👑 **Müşteri:** \`${customerName}\`` }],
+      accessory: {
+        type: 2,
+        style: 5,
+        label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri',
+        url: `${siteBase}/hesabim`,
+      },
+    })
   }
 
   if (serverUrl) {
@@ -204,37 +215,7 @@ async function sendOrderDelivered(order) {
     allowed_mentions: { parse: [] },
   }
 
-  try {
-    await postToDiscord(channelId, token, v2Payload)
-    return true
-  } catch (v2Error) {
-    console.warn('[discord:orders] V2 gönderilemedi, yedek tasarıma geçiliyor:', v2Error.message)
-  }
-
-  const fallbackEmbed = {
-    title: 'Vexstar | Satın Alım Sistemi',
-    description: '🎉 Yeni bir ürün başarıyla teslim edildi.\nSipariş teslimat işlemi başarıyla tamamlandı.',
-    color: 0x8b5cf6,
-    fields: [
-      { name: '📋  Sipariş Detayları', value: `🔗 **Sipariş No:** \`${orderNo}\`\n🛒 **İşlem Türü:** \`SATIN ALIM\`\n✅ **Durum:** \`TESLİM EDİLDİ\``, inline: false },
-      { name: '👤  Müşteri Bilgileri', value: `👑 **Müşteri:** \`${customerName}\`\n${discordId ? `🆔 **Discord:** <@${discordId}> (\`${discordId}\`)` : `💬 **Discord:** \`${discordHandle}\``}`, inline: false },
-      { name: '📦  Ürün Detayları', value: `🛠️ **Paket:** \`${productName}\`\n⏳ **Süre:** \`${term}\`\n💰 **Tutar:** \`${amount}\``, inline: false },
-    ],
-    footer: { text: 'VEXSTAR DEVELOPMENT · vexstar.com.tr' },
-    timestamp: new Date().toISOString(),
-  }
-
-  if (logoUrl) fallbackEmbed.thumbnail = { url: logoUrl }
-  if (productImage) fallbackEmbed.image = { url: productImage }
-
-  const fallbackButtons = []
-  if (profileUrl) fallbackButtons.push({ type: 2, style: 5, label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri Profili', url: profileUrl })
-  if (serverUrl) fallbackButtons.push({ type: 2, style: 5, label: 'Sunucuya Git', url: serverUrl })
-
-  const fallbackPayload = { embeds: [fallbackEmbed], allowed_mentions: { parse: [] } }
-  if (fallbackButtons.length) fallbackPayload.components = [{ type: 1, components: fallbackButtons }]
-
-  await postToDiscord(channelId, token, fallbackPayload)
+  await postToDiscord(channelId, token, v2Payload)
   return true
 }
 
