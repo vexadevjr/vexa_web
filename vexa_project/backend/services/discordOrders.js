@@ -19,11 +19,16 @@ const money = (value) =>
   `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(value) || 0)} TL`
 
 function absoluteImageUrl(value) {
-  if (!value) return ''
+  if (!value || typeof value !== 'string') return ''
   try {
-    const base = config.publicUrl || config.siteUrl || 'https://vexstar.com.tr'
-    const url = new URL(value, `${base.replace(/\/$/, '')}/`)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : ''
+    const base = config.publicUrl || config.siteUrl || ''
+    if (!base && !value.startsWith('http')) return ''
+    const url = new URL(value, base ? `${base.replace(/\/$/, '')}/` : undefined)
+    // Discord API sadece geçerli https:// linklerini kabul eder (localhost vb. reddeder)
+    if (url.protocol !== 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+      return ''
+    }
+    return url.toString()
   } catch (_) {
     return ''
   }
@@ -43,11 +48,10 @@ async function resolveProductImage(order) {
   return image
 }
 
-// Discord Components V2 içinde geçerli bölüm ayırıcı + başlık bloğu
 function sectionHeader(title) {
   return [
-    { type: 14, divider: true, spacing: 2 }, // Separator çizgisi
-    { type: 10, content: `### ${title}` },   // Alt başlık
+    { type: 14, divider: true, spacing: 2 },
+    { type: 10, content: `### ${title}` },
   ]
 }
 
@@ -74,6 +78,7 @@ async function sendOrderDelivered(order) {
   const customerName = safe(customer.name, 80)
   const discordHandle = safe(customer.discord, 80)
   const productName = safe(order.productName, 120)
+  const orderNo = safe(order.orderNo, 40)
   const months = Math.max(1, Number(order.termMonths) || 1)
   const term = `${months} Ay`
   const amount = money(order.price)
@@ -81,12 +86,12 @@ async function sendOrderDelivered(order) {
   const productImage = await resolveProductImage(order)
   const brandLogo = absoluteImageUrl('/vexstar-logo.png')
 
+  // --- 1. YÖNTEM: COMPONENTS V2 (3. Görseldeki Modern Tasarım) ---
   const containerComponents = []
 
-  // 1. ÜST BAŞLIK + SAĞ ÜST LOGO
   if (brandLogo) {
     containerComponents.push({
-      type: 9, // Section
+      type: 9,
       components: [
         {
           type: 10,
@@ -94,7 +99,7 @@ async function sendOrderDelivered(order) {
         },
       ],
       accessory: {
-        type: 11, // Thumbnail
+        type: 11,
         media: { url: brandLogo },
       },
     })
@@ -105,7 +110,6 @@ async function sendOrderDelivered(order) {
     })
   }
 
-  // 2. SİPARİŞ DETAYLARI
   containerComponents.push(...sectionHeader('📋 Sipariş Detayları'))
 
   containerComponents.push({
@@ -113,9 +117,9 @@ async function sendOrderDelivered(order) {
     components: [{ type: 10, content: '🔗 **Sipariş No:**' }],
     accessory: {
       type: 2,
-      style: 2, // Gri Buton
-      custom_id: `order_no_${safe(order.orderNo, 40)}`,
-      label: safe(order.orderNo, 40),
+      style: 2,
+      custom_id: `vx_ord_${orderNo}`,
+      label: orderNo,
     },
   })
 
@@ -124,13 +128,12 @@ async function sendOrderDelivered(order) {
     components: [{ type: 10, content: '🛒 **İşlem Türü:**' }],
     accessory: {
       type: 2,
-      style: 3, // Yeşil Buton
-      custom_id: `order_status_${safe(order.orderNo, 40)}`,
+      style: 3,
+      custom_id: `vx_sts_${orderNo}`,
       label: 'SATIN ALIM • TESLİM EDİLDİ',
     },
   })
 
-  // 3. MÜŞTERİ BİLGİLERİ
   containerComponents.push(...sectionHeader('👤 Müşteri Bilgileri'))
 
   if (discordId) {
@@ -144,7 +147,7 @@ async function sendOrderDelivered(order) {
       ],
       accessory: {
         type: 2,
-        style: 5, // Link Butonu
+        style: 5,
         label: discordHandle !== 'Belirtilmedi' ? discordHandle.slice(0, 30) : 'Profili Aç',
         url: `https://discord.com{discordId}`,
       },
@@ -162,14 +165,13 @@ async function sendOrderDelivered(order) {
       components: [{ type: 10, content: '🌐 **Sunucu:**' }],
       accessory: {
         type: 2,
-        style: 5, // Link Butonu
+        style: 5,
         label: 'Sunucuya Git',
         url: serverUrl,
       },
     })
   }
 
-  // 4. ÜRÜN DETAYLARI
   containerComponents.push(...sectionHeader('📦 Ürün Detayları'))
 
   containerComponents.push({
@@ -181,28 +183,23 @@ async function sendOrderDelivered(order) {
     ].join('\n'),
   })
 
-  // 5. ALT BÜYÜK ÜRÜN GÖRSELİ
   if (productImage) {
     containerComponents.push({
-      type: 12, // Media Gallery
+      type: 12,
       items: [{ media: { url: productImage } }],
     })
   }
 
-  // 6. ALT BİLGİ (Footer)
   containerComponents.push(
     { type: 14, divider: true, spacing: 1 },
-    {
-      type: 10,
-      content: '-# VEXSTAR DEVELOPMENT • vexstar.com.tr',
-    }
+    { type: 10, content: '-# VEXSTAR DEVELOPMENT • vexstar.com.tr' }
   )
 
-  const payload = {
+  const v2Payload = {
     flags: IS_COMPONENTS_V2,
     components: [
       {
-        type: 17, // Ana Dış Kart (Tek seviye Container)
+        type: 17,
         accent_color: 0x8b5cf6,
         components: containerComponents,
       },
@@ -210,18 +207,72 @@ async function sendOrderDelivered(order) {
     allowed_mentions: { parse: [] },
   }
 
-  const response = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
+  const endpoint = `${DISCORD_API}/channels/${channelId}/messages`
+  const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' }
+
+  const v2Res = await fetch(endpoint, {
     method: 'POST',
-    headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    headers,
+    body: JSON.stringify(v2Payload),
     signal: AbortSignal.timeout(8000),
   })
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    console.error(`[discord:orders] API Hatası (${response.status}):`, detail)
-    throw new Error(`Discord API ${response.status}: ${safe(detail, 300)}`)
+  if (v2Res.ok) return true
+
+  // V2 reddedilirse hatayı logla ve 2. görseldeki yedek tasarıma geç
+  const v2Err = await v2Res.text().catch(() => '')
+  console.error(`[discord:orders] V2 Hatası (${v2Res.status}), yedek tasarıma geçiliyor:`, v2Err)
+
+  // --- 2. YÖNTEM: YEDEK EMBED TASARIMI (2. Görseldeki Yapı) ---
+  const buttons = []
+  if (discordId) {
+    buttons.push({ type: 2, style: 5, label: 'Müşteri Profilini Aç', url: `https://discord.com{discordId}` })
   }
+  if (serverUrl) {
+    buttons.push({ type: 2, style: 5, label: 'Sunucuya Git', url: serverUrl })
+  }
+
+  const fallbackEmbed = {
+    title: 'Vexstar | Satın Alım Sistemi',
+    description: '🎉 **Yeni bir ürün başarıyla teslim edildi!**\nSipariş teslimat işlemi başarıyla tamamlandı.\n\n📋 **SİPARİŞ DETAYLARI**',
+    color: 0x8b5cf6,
+    fields: [
+      { name: '🔗 Sipariş No', value: `\`${orderNo}\``, inline: true },
+      { name: '🛒 İşlem Türü', value: '`SATIN ALIM`', inline: true },
+      { name: '\u200B', value: '👤 **MÜŞTERİ BİLGİLERİ**', inline: false },
+      { name: '👑 Müşteri', value: customerName, inline: true },
+      { name: '💬 Discord', value: discordHandle, inline: true },
+      { name: '\u200B', value: '📦 **ÜRÜN DETAYLARI**', inline: false },
+      { name: '🛍️ Ürün', value: productName, inline: true },
+      { name: '⏳ Süre', value: `\`${term}\``, inline: true },
+      { name: '💰 Tutar', value: `\`${amount}\``, inline: true },
+      { name: '✅ Durum', value: '`TESLİM EDİLDİ`', inline: false },
+    ],
+    footer: { text: 'VEXSTAR DEVELOPMENT • vexstar.com.tr' },
+    timestamp: new Date().toISOString(),
+  }
+
+  if (brandLogo) fallbackEmbed.thumbnail = { url: brandLogo }
+  if (productImage) fallbackEmbed.image = { url: productImage }
+
+  const fallbackPayload = {
+    embeds: [fallbackEmbed],
+    allowed_mentions: { parse: [] },
+  }
+  if (buttons.length) fallbackPayload.components = [{ type: 1, components: buttons }]
+
+  const fbRes = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(fallbackPayload),
+    signal: AbortSignal.timeout(8000),
+  })
+
+  if (!fbRes.ok) {
+    const detail = await fbRes.text().catch(() => '')
+    throw new Error(`Discord API ${fbRes.status}: ${safe(detail, 300)}`)
+  }
+
   return true
 }
 
