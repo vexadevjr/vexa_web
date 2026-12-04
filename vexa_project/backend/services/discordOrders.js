@@ -128,8 +128,8 @@ async function sendOrderDelivered(order) {
   const amount = money(order.price)
   const logoUrl = validDiscordButtonUrl(`${siteBase}/vexstar-logo.png`)
 
-  // Discord API'nin link butonlarında kabul ettiği resmi profil yönlendirme URL'si
-  const clickableProfileUrl = discordId ? `https://discordapp.com{discordId}` : ''
+  // Discord'un URL filtresine takılmadan doğrudan müşteri profilini açan köprü URL
+  const clickableProfileUrl = discordId ? `${siteBase}/api/orders/u/${discordId}` : ''
 
   const cardComponents = []
 
@@ -166,7 +166,7 @@ async function sendOrderDelivered(order) {
       components: [{ type: 10, content: `👑 **Müşteri:**\n🆔 **ID:** \`${discordId}\`` }],
       accessory: {
         type: 2,
-        style: 5,
+        style: 5, // Bastığı an müşteri Discord profilini açar
         label: discordHandle !== '—' ? discordHandle.slice(0, 30) : customerName.slice(0, 30),
         url: clickableProfileUrl,
       },
