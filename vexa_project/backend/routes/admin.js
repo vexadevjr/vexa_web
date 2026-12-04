@@ -17,7 +17,7 @@ const { seedCatalogIfNeeded } = require('../services/products')
 const Media = require('../models/Media')
 const { validators, CONTENT_KEYS, MEDIA_URL } = require('../utils/contentSchema')
 const { normalizeDefs, publicFields } = require('../utils/orderFields')
-const { decrypt } = require('../utils/secretBox')
+const { decrypt, encrypt } = require('../utils/secretBox')
 const { getCategories } = require('../services/categories')
 const { text, bool, num, arr } = require('../utils/sanitize')
 const { str } = require('../utils/validate')
@@ -1148,6 +1148,36 @@ router.post('/maintenance/cleanup', async (req, res, next) => {
   } catch (err) {
     next(err)
   }
+})
+
+
+// Payment provider settings: credentials are encrypted at rest and never returned to the browser.
+router.get('/payment-settings', async (req, res, next) => {
+  try {
+    const row = await Setting.findOne({ key: 'payment:provider' }).lean()
+    const v = row && row.value || {}
+    res.json({ mode: v.mode === 'iyzico' ? 'iyzico' : 'manual', environment: v.environment === 'production' ? 'production' : 'sandbox', apiKeyConfigured: Boolean(v.apiKeyBox), secretConfigured: Boolean(v.secretKeyBox), callbackUrl: `${config.publicUrl}/api/payments/iyzico/callback`, merchantPageUrl: v.merchantPageUrl || '' })
+  } catch (e) { next(e) }
+})
+router.put('/payment-settings', async (req, res, next) => {
+  try {
+    const b = req.body || {}
+    const mode = b.mode === 'iyzico' ? 'iyzico' : b.mode === 'manual' ? 'manual' : null
+    const environment = b.environment === 'production' ? 'production' : b.environment === 'sandbox' ? 'sandbox' : null
+    if (!mode || !environment) return res.status(400).json({ message: 'Geçersiz ödeme ayarı.' })
+    const oldRow = await Setting.findOne({ key: 'payment:provider' }).lean()
+    const old = oldRow && oldRow.value || {}
+    const apiKey = typeof b.apiKey === 'string' ? b.apiKey.trim() : ''
+    const secretKey = typeof b.secretKey === 'string' ? b.secretKey.trim() : ''
+    if (apiKey.length > 200 || secretKey.length > 200 || (apiKey && !/^[\w-]+$/.test(apiKey)) || (secretKey && !/^[\w-]+$/.test(secretKey))) return res.status(400).json({ message: 'API bilgileri geçersiz.' })
+    const merchantPageUrl = typeof b.merchantPageUrl === 'string' ? b.merchantPageUrl.trim() : (old.merchantPageUrl || '')
+    if (merchantPageUrl && (!/^https:\/\//i.test(merchantPageUrl) || merchantPageUrl.length > 500)) return res.status(400).json({ message: 'Bağlantı HTTPS olmalı ve 500 karakteri aşmamalı.' })
+    const value = { mode, environment, apiKeyBox: apiKey ? encrypt(apiKey) : old.apiKeyBox || '', secretKeyBox: secretKey ? encrypt(secretKey) : old.secretKeyBox || '', merchantPageUrl }
+    if (mode === 'iyzico' && (!value.apiKeyBox || !value.secretKeyBox)) return res.status(400).json({ message: 'iyzico modunu açmak için API anahtarı ve gizli anahtar gereklidir.' })
+    await Setting.updateOne({ key: 'payment:provider' }, { $set: { value } }, { upsert: true })
+    await audit.record(req, 'ayar', 'ODEME_AYARLARI', `Ödeme sağlayıcısı ${mode} olarak ayarlandı`, { mode, environment })
+    res.json({ ok: true, mode, environment, apiKeyConfigured: Boolean(value.apiKeyBox), secretConfigured: Boolean(value.secretKeyBox), callbackUrl: `${config.publicUrl}/api/payments/iyzico/callback`, merchantPageUrl })
+  } catch (e) { next(e) }
 })
 
 router.use((req, res) => res.status(404).json({ message: 'Not found' }))

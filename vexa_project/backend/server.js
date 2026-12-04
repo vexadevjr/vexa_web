@@ -121,6 +121,7 @@ app.get('/api/status', (req, res) => {
 app.use('/api/products', require('./routes/products'))
 app.use('/api/events', require('./routes/events'))
 app.use('/api/orders', require('./routes/orders'))
+app.use('/api/payments', require('./routes/payment'))
 app.use('/api/contact', require('./routes/contact'))
 app.use('/api/auth', require('./routes/auth'))
 app.use('/api/reviews', require('./routes/reviews'))
