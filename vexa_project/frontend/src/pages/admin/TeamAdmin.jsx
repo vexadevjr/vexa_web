@@ -4,7 +4,8 @@ import { admin } from '../../lib/adminApi.js'
 import { Card, Btn, Empty, TextField, SelectField, ColorField, CheckField, useToast } from './ui.jsx'
 
 const PRESETS = ['#9b7bff', '#5865f2', '#22c55e', '#06b6d4', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#e5e7eb']
-const blank = () => ({ id: `team-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, discordId: '', role: '', roleId: '', roleMode: 'manual', roleColor: '#9b7bff', enabled: true })
+const makeId = () => `team-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+const blank = () => ({ id: makeId(), discordId: '', role: '', roleId: '', roleMode: 'manual', roleColor: '#9b7bff', enabled: true })
 
 export default function TeamAdmin() {
   const [rows, setRows] = useState([])
@@ -17,31 +18,51 @@ export default function TeamAdmin() {
 
   useEffect(() => {
     let alive = true
-    admin.content().then((r) => { if (alive) setRows(Array.isArray(r.content?.team) ? r.content.team : []) })
-      .catch((e) => push(e.message, 'err')).finally(() => alive && setLoading(false))
+    admin.content().then((r) => {
+      if (!alive) return
+      const team = Array.isArray(r.content?.team) ? r.content.team : []
+      setRows(team.map((member) => ({ ...member, id: member.id || makeId() })))
+    }).catch((e) => push(e.message, 'err')).finally(() => alive && setLoading(false))
     return () => { alive = false }
   }, [push])
 
   const update = (i, key, value) => setRows((old) => old.map((row, n) => n === i ? { ...row, [key]: value } : row))
-  const move = (i, delta) => setRows((old) => { const next = old.slice(); const j = i + delta; if (j < 0 || j >= next.length) return old; [next[i], next[j]] = [next[j], next[i]]; return next })
+  const move = (i, delta) => setRows((old) => {
+    const next = old.slice()
+    const target = i + delta
+    if (target < 0 || target >= next.length) return old
+    ;[next[i], next[target]] = [next[target], next[i]]
+    return next
+  })
 
-  async function fetchDiscord(i) {
-    const id = String(rows[i]?.discordId || '').trim()
+  function addMember() {
+    setRows((current) => [...current, blank()])
+  }
+
+  function removeMember(id) {
+    setRows((current) => current.filter((member) => member.id !== id))
+    setProfiles((current) => { const next = { ...current }; delete next[id]; return next })
+    setRoleOptions((current) => { const next = { ...current }; delete next[id]; return next })
+    setFetching((current) => { const next = { ...current }; delete next[id]; return next })
+  }
+
+  async function fetchDiscord(i, member) {
+    const id = String(member.discordId || '').trim()
     if (!/^\d{17,20}$/.test(id)) return push('Önce geçerli 17–20 haneli Discord ID girin.', 'err')
-    setFetching((v) => ({ ...v, [i]: true }))
+    setFetching((v) => ({ ...v, [member.id]: true }))
     try {
       const data = await admin.teamDiscord(id)
-      setProfiles((v) => ({ ...v, [i]: data.profile }))
-      setRoleOptions((v) => ({ ...v, [i]: data.roles || [] }))
-      const firstRole = (data.roles || []).find((r) => r.id === rows[i].roleId) || (data.roles || []).find((r) => r.assigned) || (data.roles || [])[0]
-      if (rows[i].roleMode === 'discord' && firstRole) {
+      setProfiles((v) => ({ ...v, [member.id]: data.profile }))
+      setRoleOptions((v) => ({ ...v, [member.id]: data.roles || [] }))
+      const firstRole = (data.roles || []).find((r) => r.id === member.roleId) || (data.roles || []).find((r) => r.assigned) || (data.roles || [])[0]
+      if (member.roleMode === 'discord' && firstRole) {
         update(i, 'roleId', firstRole.id)
         update(i, 'role', firstRole.name)
-        if (!rows[i].roleColor || rows[i].roleColor === '#9b7bff') update(i, 'roleColor', firstRole.color || '#9b7bff')
+        if (!member.roleColor || member.roleColor === '#9b7bff') update(i, 'roleColor', firstRole.color || '#9b7bff')
       }
       push('Discord profili ve sunucudaki roller yüklendi.')
     } catch (e) { push(e.message, 'err') }
-    finally { setFetching((v) => ({ ...v, [i]: false })) }
+    finally { setFetching((v) => ({ ...v, [member.id]: false })) }
   }
 
   async function save() {
@@ -57,45 +78,49 @@ export default function TeamAdmin() {
   }
 
   return (
-    <Card title="Ekibimiz" subtitle="Üyeleri Discord ID ile ekleyin, rollerini belirleyin ve ana sayfadaki görünümünü yönetin." actions={<><Btn variant="ghost" onClick={() => setRows((r) => [...r, blank()])}><Plus className="h-4 w-4" /> Üye ekle</Btn><Btn onClick={save} disabled={busy || loading}><Save className="h-4 w-4" /> {busy ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}</Btn></>}>
+    <Card title="Ekibimiz" subtitle="Üyeleri Discord ID ile ekleyin, rollerini belirleyin ve ana sayfadaki görünümünü yönetin." actions={<><Btn variant="ghost" onClick={addMember}><Plus className="h-4 w-4" /> Üye ekle</Btn><Btn onClick={save} disabled={busy || loading}><Save className="h-4 w-4" /> {busy ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}</Btn></>}>
       {toast}
       {loading ? <Empty>Yükleniyor…</Empty> : rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-vx-line px-5 py-9 text-center">
           <UsersRound className="mx-auto mb-3 h-8 w-8 text-vx-accent-text" />
           <p className="text-sm font-semibold text-white">Henüz ekip üyesi yok</p>
           <p className="mt-1 text-xs text-vx-muted">Ana sayfada göstermek istediğiniz ekip üyelerini ekleyin.</p>
-          <Btn className="mt-4" onClick={() => setRows([blank()])}><Plus className="h-4 w-4" /> İlk üyeyi ekle</Btn>
+          <Btn className="mt-4" onClick={addMember}><Plus className="h-4 w-4" /> İlk üyeyi ekle</Btn>
         </div>
       ) : (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-vx-muted">{rows.length} ekip üyesi · Sıralama ana sayfadaki görünümü belirler</p>
+            <Btn variant="ghost" onClick={addMember}><Plus className="h-4 w-4" /> Yeni üye ekle</Btn>
+          </div>
           {rows.map((row, i) => {
-            const profile = profiles[i]
-            const roles = roleOptions[i] || []
+            const profile = profiles[row.id]
+            const roles = roleOptions[row.id] || []
             return (
-              <section key={row.id || i} className="rounded-2xl border border-vx-line bg-vx-surface/60 p-4 sm:p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-[13px] font-semibold text-white"><span className="grid h-8 w-8 place-items-center rounded-lg bg-vx-accent/15 text-vx-accent-text"><UsersRound className="h-4 w-4" /></span> Ekip üyesi {i + 1}</div>
-                  <div className="flex items-center gap-1">
-                    <Btn variant="ghost" className="h-8 w-8 px-0" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Yukarı taşı"><ArrowUp className="h-4 w-4" /></Btn>
-                    <Btn variant="ghost" className="h-8 w-8 px-0" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label="Aşağı taşı"><ArrowDown className="h-4 w-4" /></Btn>
-                    <Btn variant="danger" className="h-8 w-8 px-0" onClick={() => { setRows((r) => r.filter((_, n) => n !== i)); setProfiles((p) => Object.fromEntries(Object.entries(p).filter(([k]) => Number(k) !== i))) }} aria-label="Üyeyi sil"><Trash2 className="h-4 w-4" /></Btn>
+              <section key={row.id} className="rounded-2xl border border-vx-line bg-vx-surface/60 p-4 sm:p-5">
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-white"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-vx-accent/15 text-vx-accent-text"><UsersRound className="h-4 w-4" /></span><span>Ekip üyesi {i + 1}</span></div>
+                  <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+                    <Btn variant="ghost" className="h-9 min-w-0 px-2 text-xs sm:px-3" onClick={() => move(i, -1)} disabled={i === 0} title="Bir sıra yukarı taşı"><ArrowUp className="h-4 w-4 shrink-0" /><span>Yukarı</span></Btn>
+                    <Btn variant="ghost" className="h-9 min-w-0 px-2 text-xs sm:px-3" onClick={() => move(i, 1)} disabled={i === rows.length - 1} title="Bir sıra aşağı taşı"><ArrowDown className="h-4 w-4 shrink-0" /><span>Aşağı</span></Btn>
+                    <Btn variant="danger" className="h-9 min-w-0 px-2 text-xs sm:px-3" onClick={() => removeMember(row.id)} title="Bu ekip üyesini listeden kaldır"><Trash2 className="h-4 w-4 shrink-0" /><span>Üyeyi sil</span></Btn>
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <div className="min-w-0 flex-1"><TextField label="Discord kullanıcı ID'si" value={row.discordId} onChange={(v) => { update(i, 'discordId', v.replace(/\D/g, '').slice(0, 20)); setProfiles((p) => ({ ...p, [i]: null })); setRoleOptions((p) => ({ ...p, [i]: [] })) }} max={20} placeholder="123456789012345678" /></div>
-                      <Btn variant="ghost" onClick={() => fetchDiscord(i)} disabled={fetching[i]} className="sm:mb-0.5">{fetching[i] ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Discord bilgilerini getir</Btn>
+                      <div className="min-w-0 flex-1"><TextField label="Discord kullanıcı ID'si" value={row.discordId} onChange={(v) => { update(i, 'discordId', v.replace(/\D/g, '').slice(0, 20)); setProfiles((p) => ({ ...p, [row.id]: null })); setRoleOptions((p) => ({ ...p, [row.id]: [] })) }} max={20} placeholder="123456789012345678" /></div>
+                      <Btn variant="ghost" onClick={() => fetchDiscord(i, row)} disabled={fetching[row.id]} className="w-full sm:w-auto sm:mb-0.5">{fetching[row.id] ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Discord bilgilerini getir</Btn>
                     </div>
                     {profile && (
                       <div className="mt-3 flex items-center gap-3 rounded-xl border border-vx-line bg-vx-card p-3">
-                        <div className="h-12 w-12 overflow-hidden rounded-full border border-vx-line bg-vx-surface">{profile.avatar ? <img src={profile.avatar} alt="" className="h-full w-full object-cover" /> : <UserRound className="m-3 h-6 w-6 text-vx-muted" />}</div>
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-vx-line bg-vx-surface">{profile.avatar ? <img src={profile.avatar} alt="" className="h-full w-full object-cover" /> : <UserRound className="m-3 h-6 w-6 text-vx-muted" />}</div>
                         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{profile.username}</p><p className="text-[11px] text-vx-muted">Discord profili doğrulandı · {roles.length} sunucu rolü</p></div>
-                        <a href={`https://discord.com/users/${row.discordId}`} target="_blank" rel="noopener noreferrer" className="text-vx-accent-text hover:text-white" aria-label="Discord profilini aç"><ExternalLink className="h-4 w-4" /></a>
+                        <a href={`https://discord.com/users/${row.discordId}`} target="_blank" rel="noopener noreferrer" className="shrink-0 text-vx-accent-text hover:text-white" aria-label="Discord profilini aç"><ExternalLink className="h-4 w-4" /></a>
                       </div>
                     )}
                   </div>
-                  <SelectField label="Rol kaynağı" value={row.roleMode || 'manual'} onChange={(v) => update(i, 'roleMode', v)} options={[['manual', 'Manuel rol'], ['discord', 'Discord sunucusundan seç']]} />
+                  <SelectField label="Rol kaynağı" value={row.roleMode || 'manual'} onChange={(v) => update(i, 'roleMode', v)} options={[[ 'manual', 'Manuel rol' ], [ 'discord', 'Discord sunucusundan seç' ]]} />
                   {row.roleMode === 'discord' && roles.length > 0 ? (
                     <SelectField label="Sunucu rolü" value={row.roleId || ''} onChange={(id) => { const r = roles.find((x) => x.id === id); update(i, 'roleId', id); update(i, 'role', r?.name || ''); if (r?.color) update(i, 'roleColor', r.color) }} options={roles.map((r) => [r.id, `${r.name}${r.assigned ? ' · Üyede' : ''}`])} />
                   ) : (
@@ -111,6 +136,7 @@ export default function TeamAdmin() {
               </section>
             )
           })}
+          <Btn variant="ghost" className="w-full" onClick={addMember}><Plus className="h-4 w-4" /> Listeye bir ekip üyesi daha ekle</Btn>
         </div>
       )}
     </Card>
