@@ -27,7 +27,6 @@ const live = require('../utils/live')
 const Coupon = require('../models/Coupon')
 const mailer = require('../services/mailer')
 const { sendOrderDelivered } = require('../services/discordOrders')
-const { getTeamEditorData } = require('../services/discordTeam')
 const cleanup = require('../services/cleanup')
 const { toCsv } = require('../utils/csv')
 
@@ -122,6 +121,40 @@ router.get('/me', (req, res) => {
 
 // canlı akış: yönetici oturumu (çerez) ile bağlanır; sipariş / destek / yorum / müşteri olaylarını anında alır
 router.get('/events', (req, res) => live.open(req, res, { kind: 'admin' }))
+
+// ───────── Discord team lookup (admin session required; no database required) ─────────
+router.get('/team/discord/:id', async (req, res) => {
+  const id = String(req.params.id || '')
+  if (!/^\d{17,20}$/.test(id)) return res.status(400).json({ message: 'Geçerli bir Discord kullanıcı ID’si girin.' })
+  if (!config.discordBot.token || !config.discordGuildId) return res.status(503).json({ message: 'Discord bot tokeni veya Discord sunucu ID’si yapılandırılmamış.' })
+  const headers = { Authorization: `Bot ${config.discordBot.token}`, Accept: 'application/json' }
+  const get = async (path) => {
+    const response = await fetch(`https://discord.com/api/v10${path}`, { headers, signal: AbortSignal.timeout(8000) })
+    if (response.status === 404) return null
+    if (response.status === 403) throw new Error('Botun sunucu üyelerini veya rollerini görme yetkisi yok. Server Members Intent ve rol izinlerini kontrol edin.')
+    if (!response.ok) throw new Error(`Discord API isteği başarısız (${response.status}).`)
+    return response.json()
+  }
+  try {
+    const [user, member, guildRoles] = await Promise.all([
+      get(`/users/${id}`),
+      get(`/guilds/${encodeURIComponent(config.discordGuildId)}/members/${id}`),
+      get(`/guilds/${encodeURIComponent(config.discordGuildId)}/roles`),
+    ])
+    if (!user && !member?.user) return res.status(404).json({ message: 'Discord kullanıcısı bulunamadı.' })
+    const account = (member && member.user) || user
+    const avatarHash = account.avatar || ''
+    const avatar = avatarHash ? `https://cdn.discordapp.com/avatars/${id}/${avatarHash}.${avatarHash.startsWith('a_') ? 'gif' : 'png'}?size=256` : ''
+    const assigned = new Set(Array.isArray(member?.roles) ? member.roles : [])
+    const roles = (Array.isArray(guildRoles) ? guildRoles : []).filter((role) => role && role.id && role.name !== '@everyone')
+      .sort((a, b) => (b.position || 0) - (a.position || 0))
+      .map((role) => ({ id: String(role.id), name: String(role.name || 'Rol'), color: Number(role.color) ? `#${Number(role.color).toString(16).padStart(6, '0').slice(-6)}` : '#9b7bff', assigned: assigned.has(String(role.id)), position: Number(role.position) || 0 }))
+    const assignedRole = roles.find((role) => role.assigned && role.color !== '#9b7bff') || roles.find((role) => role.assigned)
+    res.json({ profile: { id, username: String(account.global_name || account.username || 'Discord üyesi'), avatar }, roles, assignedRoleId: assignedRole?.id || '' })
+  } catch (error) {
+    res.status(502).json({ message: error.message || 'Discord bilgileri alınamadı.' })
+  }
+})
 
 router.use(requireDb)
 
@@ -567,16 +600,6 @@ router.post('/media', async (req, res, next) => {
     res.status(201).json({ url: `/api/media/${doc._id}` })
   } catch (err) {
     next(err)
-  }
-})
-
-// ───────── Discord team editor lookup (admin session only) ─────────
-router.get('/team/discord/:discordId', async (req, res) => {
-  try {
-    const data = await getTeamEditorData(String(req.params.discordId || '').slice(0, 20))
-    res.json(data)
-  } catch (err) {
-    res.status(400).json({ message: err.message || 'Discord bilgileri alınamadı.' })
   }
 })
 
