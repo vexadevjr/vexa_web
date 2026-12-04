@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Search, Eye, EyeOff, Plus, UsersRound, UserCircle2 } from 'lucide-react'
+import { CreditCard, LayoutDashboard, HardDrive, Sun, Moon, Package, Images, ExternalLink, FileText, MessageSquare, ShoppingBag, Star, Users, LogOut, Menu, X, ShieldCheck, Percent, ScrollText, Palette, Search, Eye, EyeOff, Plus, UsersRound, UserCircle2 } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import { inputCls } from '../../components/Field.jsx'
 import { AdminContext, Btn, ConfirmHost, TextField, useToast } from './ui.jsx'
@@ -8,6 +8,7 @@ import CommandPalette from './CommandPalette.jsx'
 import Dashboard from './Dashboard.jsx'
 import Products from './Products.jsx'
 import Discounts from './Discounts.jsx'
+import Payments from './Payments.jsx'
 import AuditLog from './AuditLog.jsx'
 import Content from './Content.jsx'
 import Theme from './Theme.jsx'
@@ -27,6 +28,7 @@ const GROUPS = [
       { id: 'orders', label: 'Siparişler', icon: ShoppingBag, badge: 'newOrders' },
       { id: 'products', label: 'Ürünler & Fiyatlar', icon: Package },
       { id: 'discounts', label: 'İndirimler', icon: Percent },
+      { id: 'payments', label: 'Ödeme Ayarları', icon: CreditCard },
       { id: 'reviews', label: 'Yorumlar', icon: Star, badge: 'pendingReviews' },
     ],
   },
@@ -52,7 +54,7 @@ const GROUPS = [
   },
 ]
 const TABS = GROUPS.flatMap((g) => g.tabs.map((t) => ({ ...t, group: g.title })))
-const SCREENS = { team: TeamAdmin, maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
+const SCREENS = { team: TeamAdmin, maintenance: Maintenance, dashboard: Dashboard, products: Products, discounts: Discounts, payments: Payments, audit: AuditLog, portfolio: PortfolioAdmin, content: Content, theme: Theme, tickets: Tickets, orders: Orders, reviews: Reviews, users: Customers }
 
 function Login({ onDone }) {
   const [cfg, setCfg] = useState(null)

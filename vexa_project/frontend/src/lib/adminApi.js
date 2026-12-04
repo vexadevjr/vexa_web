@@ -112,4 +112,6 @@ export const admin = {
   saveTermDiscounts: (discounts) => call('PUT', '/term-discounts', { discounts }),
   audit: (params) => call('GET', `/audit${qs(params)}`),
   auditVerify: () => call('GET', '/audit/verify'),
+  paymentSettings: () => call('GET', '/payment-settings'),
+  savePaymentSettings: (settings) => call('PUT', '/payment-settings', settings),
 }
