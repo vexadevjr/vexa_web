@@ -128,6 +128,11 @@ async function sendOrderDelivered(order) {
   const amount = money(order.price)
   const logoUrl = validDiscordButtonUrl(`${siteBase}/vexstar-logo.png`)
 
+  // Satın alınan ürünün doğrudan sayfa linki
+  const slug = String(order.productSlug || '').trim()
+  const productUrl = slug ? `${siteBase}/urun/${encodeURIComponent(slug)}` : siteBase
+  const headerText = `## [Vexstar | Satın Alım Sistemi](${productUrl})`
+
   const clickableProfileUrl = discordId ? `${siteBase}/api/orders/u/${discordId}` : ''
 
   const cardComponents = []
@@ -135,16 +140,16 @@ async function sendOrderDelivered(order) {
   if (logoUrl) {
     cardComponents.push({
       type: 9,
-      components: [{ type: 10, content: '## Vexstar | Satın Alım Sistemi\n🎉 Yeni bir ürün başarıyla teslim edildi.' }],
+      components: [{ type: 10, content: headerText }],
       accessory: { type: 11, media: { url: logoUrl } },
     })
   } else {
-    cardComponents.push({ type: 10, content: '## Vexstar | Satın Alım Sistemi\n🎉 Yeni bir ürün başarıyla teslim edildi.' })
+    cardComponents.push({ type: 10, content: headerText })
   }
 
   cardComponents.push(bannerBlock('📋', 'Sipariş Detayları'))
 
-  // Pasif (tıklanamayan) Gri Sipariş No Butonu
+  // Pasif Gri Sipariş No Butonu
   cardComponents.push({
     type: 9,
     components: [{ type: 10, content: '🔗 **Sipariş No:**' }],
@@ -157,7 +162,7 @@ async function sendOrderDelivered(order) {
     },
   })
 
-  // Pasif (tıklanamayan) Yeşil Durum Butonu
+  // Pasif Yeşil "SİPARİŞ" Butonu
   cardComponents.push({
     type: 9,
     components: [{ type: 10, content: '🛒 **İşlem Türü:**' }],
@@ -165,7 +170,7 @@ async function sendOrderDelivered(order) {
       type: 2,
       style: 3,
       custom_id: `vx_sts_${orderNo}`,
-      label: 'TESLİM EDİLDİ',
+      label: 'SİPARİŞ',
       disabled: true,
     },
   })
