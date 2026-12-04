@@ -1,4 +1,6 @@
 'use strict'
+const dns = require('dns')
+dns.setDefaultResultOrder('ipv4first')
 
 const config = require('../config/appConfig')
 
