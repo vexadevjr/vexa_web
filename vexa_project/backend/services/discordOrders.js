@@ -7,7 +7,7 @@ const Product = require('../models/Product')
 const DISCORD_API = 'https://discord.com'
 const DISCORD_ID = /^\d{17,20}$/
 const INVITE_URL = /^https:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[A-Za-z0-9-]{2,32}\/?$/
-const IS_COMPONENTS_V2 = 1 << 15 // 32768 - Modern kart ve satır içi butonlar için zorunlu bayrak
+const IS_COMPONENTS_V2 = 1 << 15 // 32768
 
 const safe = (value, max = 180) =>
   String(value == null ? '' : value)
@@ -43,20 +43,14 @@ async function resolveProductImage(order) {
   return image
 }
 
-// 3. görseldeki gibi koyu çerçeveli bölüm başlıkları oluşturur
-function sectionBanner(title) {
-  return {
-    type: 17, // Container
-    components: [
-      {
-        type: 10, // Text Display
-        content: `**${title}**`,
-      },
-    ],
-  }
+// Discord Components V2 içinde geçerli bölüm ayırıcı + başlık bloğu
+function sectionHeader(title) {
+  return [
+    { type: 14, divider: true, spacing: 2 }, // Separator çizgisi
+    { type: 10, content: `### ${title}` },   // Alt başlık
+  ]
 }
 
-// Sends order-delivery notifications using Discord Components V2
 async function sendOrderDelivered(order) {
   const token = config.discordBot && config.discordBot.token
   const channelId = config.discordBot && config.discordBot.orderChannelId
@@ -65,11 +59,9 @@ async function sendOrderDelivered(order) {
     return false
   }
 
-  // Müşterinin Discord ID'sini bul
   const user = order.user ? await User.findById(order.user).select('discordId').lean() : null
   const discordId = user && DISCORD_ID.test(String(user.discordId || '')) ? String(user.discordId) : ''
 
-  // Sipariş formundan sunucu davet linki veya ID'sini çek
   const invite = fieldValue(order, 'serverInvite')
   const serverId = fieldValue(order, 'discordServerId')
   const serverUrl = INVITE_URL.test(invite)
@@ -87,12 +79,11 @@ async function sendOrderDelivered(order) {
   const amount = money(order.price)
 
   const productImage = await resolveProductImage(order)
-  // Sağ üst köşedeki marka logosu (public/vexstar-logo.png)
   const brandLogo = absoluteImageUrl('/vexstar-logo.png')
 
   const containerComponents = []
 
-  // 1. ÜST BAŞLIK + SAĞ ÜST MARKA LOGOSU
+  // 1. ÜST BAŞLIK + SAĞ ÜST LOGO
   if (brandLogo) {
     containerComponents.push({
       type: 9, // Section
@@ -115,7 +106,7 @@ async function sendOrderDelivered(order) {
   }
 
   // 2. SİPARİŞ DETAYLARI
-  containerComponents.push(sectionBanner('📋  Sipariş Detayları'))
+  containerComponents.push(...sectionHeader('📋 Sipariş Detayları'))
 
   containerComponents.push({
     type: 9,
@@ -140,7 +131,7 @@ async function sendOrderDelivered(order) {
   })
 
   // 3. MÜŞTERİ BİLGİLERİ
-  containerComponents.push(sectionBanner('👤  Müşteri Bilgileri'))
+  containerComponents.push(...sectionHeader('👤 Müşteri Bilgileri'))
 
   if (discordId) {
     containerComponents.push({
@@ -179,7 +170,7 @@ async function sendOrderDelivered(order) {
   }
 
   // 4. ÜRÜN DETAYLARI
-  containerComponents.push(sectionBanner('📦  Ürün Detayları'))
+  containerComponents.push(...sectionHeader('📦 Ürün Detayları'))
 
   containerComponents.push({
     type: 10,
@@ -200,7 +191,7 @@ async function sendOrderDelivered(order) {
 
   // 6. ALT BİLGİ (Footer)
   containerComponents.push(
-    { type: 14, spacing: 1 }, // İnce ayırıcı çizgi
+    { type: 14, divider: true, spacing: 1 },
     {
       type: 10,
       content: '-# VEXSTAR DEVELOPMENT • vexstar.com.tr',
@@ -211,8 +202,8 @@ async function sendOrderDelivered(order) {
     flags: IS_COMPONENTS_V2,
     components: [
       {
-        type: 17, // Ana Dış Kart
-        accent_color: 0x8b5cf6, // Vexstar Moru
+        type: 17, // Ana Dış Kart (Tek seviye Container)
+        accent_color: 0x8b5cf6,
         components: containerComponents,
       },
     ],
@@ -228,6 +219,7 @@ async function sendOrderDelivered(order) {
 
   if (!response.ok) {
     const detail = await response.text().catch(() => '')
+    console.error(`[discord:orders] API Hatası (${response.status}):`, detail)
     throw new Error(`Discord API ${response.status}: ${safe(detail, 300)}`)
   }
   return true
