@@ -128,7 +128,6 @@ async function sendOrderDelivered(order) {
   const amount = money(order.price)
   const logoUrl = validDiscordButtonUrl(`${siteBase}/vexstar-logo.png`)
 
-  // Discord'un URL filtresine takılmadan doğrudan müşteri profilini açan köprü URL
   const clickableProfileUrl = discordId ? `${siteBase}/api/orders/u/${discordId}` : ''
 
   const cardComponents = []
@@ -145,16 +144,30 @@ async function sendOrderDelivered(order) {
 
   cardComponents.push(bannerBlock('📋', 'Sipariş Detayları'))
 
+  // Pasif (tıklanamayan) Gri Sipariş No Butonu
   cardComponents.push({
     type: 9,
     components: [{ type: 10, content: '🔗 **Sipariş No:**' }],
-    accessory: { type: 2, style: 5, label: orderNo, url: `${siteBase}/hesabim` },
+    accessory: {
+      type: 2,
+      style: 2,
+      custom_id: `vx_ord_${orderNo}`,
+      label: orderNo,
+      disabled: true,
+    },
   })
 
+  // Pasif (tıklanamayan) Yeşil Durum Butonu
   cardComponents.push({
     type: 9,
     components: [{ type: 10, content: '🛒 **İşlem Türü:**' }],
-    accessory: { type: 2, style: 3, custom_id: `vx_delivered_${orderNo}`, label: 'TESLİM EDİLDİ' },
+    accessory: {
+      type: 2,
+      style: 3,
+      custom_id: `vx_sts_${orderNo}`,
+      label: 'TESLİM EDİLDİ',
+      disabled: true,
+    },
   })
 
   cardComponents.push({ type: 14, divider: true, spacing: 1 })
@@ -166,7 +179,7 @@ async function sendOrderDelivered(order) {
       components: [{ type: 10, content: `👑 **Müşteri:**\n🆔 **ID:** \`${discordId}\`` }],
       accessory: {
         type: 2,
-        style: 5, // Bastığı an müşteri Discord profilini açar
+        style: 5,
         label: discordHandle !== '—' ? discordHandle.slice(0, 30) : customerName.slice(0, 30),
         url: clickableProfileUrl,
       },
@@ -177,9 +190,10 @@ async function sendOrderDelivered(order) {
       components: [{ type: 10, content: `👑 **Müşteri:** \`${customerName}\`` }],
       accessory: {
         type: 2,
-        style: 5,
+        style: 2,
+        custom_id: `vx_usr_${orderNo}`,
         label: discordHandle !== '—' ? discordHandle.slice(0, 30) : 'Müşteri',
-        url: `${siteBase}/hesabim`,
+        disabled: true,
       },
     })
   }
