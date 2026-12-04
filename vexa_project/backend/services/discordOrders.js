@@ -24,7 +24,6 @@ function absoluteImageUrl(value) {
     const base = config.publicUrl || config.siteUrl || ''
     if (!base && !value.startsWith('http')) return ''
     const url = new URL(value, base ? `${base.replace(/\/$/, '')}/` : undefined)
-    // Discord API sadece geçerli https:// linklerini kabul eder (localhost vb. reddeder)
     if (url.protocol !== 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
       return ''
     }
@@ -86,7 +85,7 @@ async function sendOrderDelivered(order) {
   const productImage = await resolveProductImage(order)
   const brandLogo = absoluteImageUrl('/vexstar-logo.png')
 
-  // --- 1. YÖNTEM: COMPONENTS V2 (3. Görseldeki Modern Tasarım) ---
+  // --- 1. YÖNTEM: COMPONENTS V2 (3. Görseldeki Tasarım) ---
   const containerComponents = []
 
   if (brandLogo) {
@@ -219,7 +218,6 @@ async function sendOrderDelivered(order) {
 
   if (v2Res.ok) return true
 
-  // V2 reddedilirse hatayı logla ve 2. görseldeki yedek tasarıma geç
   const v2Err = await v2Res.text().catch(() => '')
   console.error(`[discord:orders] V2 Hatası (${v2Res.status}), yedek tasarıma geçiliyor:`, v2Err)
 
