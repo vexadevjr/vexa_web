@@ -3,13 +3,15 @@ import { useSite } from '../context/SiteContext.jsx'
 
 const icons = { lock: Lock, shield: ShieldCheck, clock: Clock, refresh: RefreshCw }
 
-// compact: one short row (modals). Default: guarantee cards with explanations.
 export default function TrustBadges({ compact = false }) {
   const siteConfig = useSite()
+  const list = (compact ? siteConfig.trust : siteConfig.guarantees) || []
+  if (!list.length) return null
+
   if (compact) {
     return (
       <ul className="flex flex-col gap-2 rounded-xl bg-vx-surface border border-vx-line p-4">
-        {siteConfig.trust.map(({ icon, title }) => {
+        {list.map(({ icon, title }) => {
           const Icon = icons[icon] || ShieldCheck
           return (
             <li key={title} className="flex items-center gap-3 text-[12px] text-vx-muted">
@@ -24,7 +26,7 @@ export default function TrustBadges({ compact = false }) {
 
   return (
     <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-      {siteConfig.guarantees.map(({ icon, title, text }) => {
+      {list.map(({ icon, title, text }) => {
         const Icon = icons[icon] || ShieldCheck
         return (
           <div key={title} className="p-6 rounded-2xl bg-vx-card border border-vx-line">

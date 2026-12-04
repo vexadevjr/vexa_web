@@ -1,150 +1,129 @@
-import { useEffect, useState } from 'react'
-import { ExternalLink, Plus, Save, Search, Trash2, UsersRound, RefreshCw, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, ExternalLink, Plus, Save, Trash2, UserRound, UsersRound } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
-import { Card, Btn, Empty, TextField, SelectField, ColorField, CheckField, useToast } from './ui.jsx'
+import { Card, Btn, Empty, TextField, SelectField, ColorField, CheckField, useToast, confirmDo } from './ui.jsx'
 
-const PRESETS = ['#9b7bff', '#5865f2', '#22c55e', '#06b6d4', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#e5e7eb']
+const ID_RX = /^\d{17,20}$/
 const makeId = () => `team-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-const blank = () => ({ id: makeId(), discordId: '', role: '', roleId: '', roleMode: 'discord', roleColor: '', enabled: true })
+const blank = () => ({ id: makeId(), discordId: '', role: '', roleId: '', roleMode: 'manual', roleColor: '#9b7bff', enabled: true })
 
 export default function TeamAdmin() {
   const [rows, setRows] = useState([])
-  const [profiles, setProfiles] = useState({})
-  const [roleOptions, setRoleOptions] = useState({})
-  const [fetching, setFetching] = useState({})
+  const [info, setInfo] = useState({}) // discordId -> { loading } | { profile, roles } | { error }
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [toast, push] = useToast()
+  const asked = useRef(new Set())
 
   useEffect(() => {
     let alive = true
     admin.content().then((r) => {
       if (!alive) return
-      const team = Array.isArray(r.content?.team) ? r.content.team : []
-      setRows(team.map((member) => ({ ...member, id: member.id || makeId() })))
+      const team = Array.isArray(r.content && r.content.team) ? r.content.team : []
+      setRows(team.map((m) => ({ ...m, id: m.id || makeId(), roleMode: m.roleId ? 'discord' : 'manual' })))
     }).catch((e) => push(e.message, 'err')).finally(() => alive && setLoading(false))
     return () => { alive = false }
   }, [push])
 
-  const update = (i, key, value) => setRows((old) => old.map((row, n) => n === i ? { ...row, [key]: value } : row))
-  const updateById = (id, key, value) => setRows((old) => old.map((row) => row.id === id ? { ...row, [key]: value } : row))
-  const moveTo = (id, targetIndex) => setRows((old) => {
-    const from = old.findIndex((item) => item.id === id)
-    if (from < 0 || targetIndex < 0 || targetIndex >= old.length || from === targetIndex) return old
+  // her geçerli Discord ID için profil ve sunucu rolleri otomatik getirilir
+  const idKey = rows.map((r) => r.discordId).join(',')
+  useEffect(() => {
+    const t = setTimeout(() => {
+      rows.map((r) => r.discordId).filter((id) => ID_RX.test(id) && !asked.current.has(id)).forEach(async (id) => {
+        asked.current.add(id)
+        setInfo((v) => ({ ...v, [id]: { loading: true } }))
+        try {
+          const d = await admin.teamDiscord(id)
+          setInfo((v) => ({ ...v, [id]: { profile: d.profile, roles: d.roles || [] } }))
+          const pick = (d.roles || []).find((x) => x.assigned && x.color !== '#9b7bff') || (d.roles || []).find((x) => x.assigned)
+          if (pick) setRows((old) => old.map((r) => (r.discordId === id && !r.role ? { ...r, role: pick.name, roleId: pick.id, roleMode: 'discord', roleColor: pick.color } : r)))
+        } catch (e) {
+          asked.current.delete(id)
+          setInfo((v) => ({ ...v, [id]: { error: e.message } }))
+        }
+      })
+    }, 450)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idKey])
+
+  const patch = (id, p) => setRows((old) => old.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const move = (i, d) => setRows((old) => {
+    const j = i + d
+    if (j < 0 || j >= old.length) return old
     const next = old.slice()
-    const [item] = next.splice(from, 1)
-    next.splice(targetIndex, 0, item)
+    ;[next[i], next[j]] = [next[j], next[i]]
     return next
   })
 
-  function addMember() {
-    setRows((current) => [...current, blank()])
-  }
-
-  function removeMember(id) {
-    if (typeof window !== 'undefined' && !window.confirm('Bu ekip üyesini kaldırmak istiyor musunuz?')) return
-    setRows((current) => current.filter((member) => member.id !== id))
-    setProfiles((current) => { const next = { ...current }; delete next[id]; return next })
-    setRoleOptions((current) => { const next = { ...current }; delete next[id]; return next })
-    setFetching((current) => { const next = { ...current }; delete next[id]; return next })
-  }
-
-  async function fetchDiscord(i, member) {
-    const id = String(member.discordId || '').trim()
-    if (!/^\d{17,20}$/.test(id)) return push('Önce geçerli 17–20 haneli Discord ID girin.', 'err')
-    setFetching((v) => ({ ...v, [member.id]: true }))
-    try {
-      const data = await admin.teamDiscord(id)
-      setProfiles((v) => ({ ...v, [member.id]: data.profile }))
-      setRoleOptions((v) => ({ ...v, [member.id]: data.roles || [] }))
-      const firstRole = (data.roles || []).find((r) => r.id === member.roleId) || (data.roles || []).find((r) => r.assigned && r.color !== '#9b7bff') || (data.roles || []).find((r) => r.assigned) || (data.roles || [])[0]
-      if (member.roleMode === 'discord' && firstRole) {
-        updateById(member.id, 'roleId', firstRole.id)
-        updateById(member.id, 'role', firstRole.name)
-        updateById(member.id, 'roleColor', firstRole.color || '#9b7bff')
-      }
-      push('Discord profili ve sunucudaki roller yüklendi.')
-    } catch (e) { push(e.message, 'err') }
-    finally { setFetching((v) => ({ ...v, [member.id]: false })) }
-  }
-
   async function save() {
-    const ids = rows.map((r) => String(r.discordId || '').trim()).filter(Boolean)
-    if (ids.length !== rows.length || ids.some((id) => !/^\d{17,20}$/.test(id))) return push('Her ekip üyesi için geçerli 17–20 haneli Discord kullanıcı ID’si girin.', 'err')
-    if (new Set(ids).size !== ids.length) return push('Aynı Discord ID birden fazla kez eklenemez.', 'err')
+    const ids = rows.map((r) => r.discordId)
+    if (ids.some((id) => !ID_RX.test(id))) return push('Her üye için geçerli (17–20 haneli) Discord ID girin.', 'err')
+    if (new Set(ids).size !== ids.length) return push('Aynı Discord ID iki kez eklenemez.', 'err')
     setBusy(true)
     try {
-      const clean = rows.map((r, order) => ({ ...r, order }))
-      await admin.saveContent('team', clean)
-      push('Ekip listesi kaydedildi.')
-    } catch (e) { push(e.message, 'err') } finally { setBusy(false) }
+      await admin.saveContent('team', rows.map((r, order) => ({ ...r, order, roleMode: r.roleId ? 'discord' : 'manual' })))
+      push('Ekip kaydedildi.')
+    } catch (e) {
+      push(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
   }
 
+  const add = <Btn variant="ghost" onClick={() => setRows((r) => [...r, blank()])}><Plus className="h-4 w-4" /> Üye ekle</Btn>
+
   return (
-    <Card title="Ekibimiz" subtitle="Üyeleri Discord ID ile ekleyin, rollerini belirleyin ve ana sayfadaki görünümünü yönetin." actions={<><Btn variant="ghost" onClick={addMember}><Plus className="h-4 w-4" /> Üye ekle</Btn><Btn onClick={save} disabled={busy || loading}><Save className="h-4 w-4" /> {busy ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}</Btn></>}>
+    <Card title="Ekibimiz" subtitle="Discord ID'yi yazın; hesap, profil fotoğrafı ve roller otomatik gelir." actions={<>{add}<Btn onClick={save} disabled={busy || loading}><Save className="h-4 w-4" /> {busy ? 'Kaydediliyor…' : 'Kaydet'}</Btn></>}>
       {toast}
       {loading ? <Empty>Yükleniyor…</Empty> : rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-vx-line px-5 py-9 text-center">
+        <div className="py-8 text-center">
           <UsersRound className="mx-auto mb-3 h-8 w-8 text-vx-accent-text" />
-          <p className="text-sm font-semibold text-white">Henüz ekip üyesi yok</p>
-          <p className="mt-1 text-xs text-vx-muted">Ana sayfada göstermek istediğiniz ekip üyelerini ekleyin.</p>
-          <Btn className="mt-4" onClick={addMember}><Plus className="h-4 w-4" /> İlk üyeyi ekle</Btn>
+          <p className="text-sm text-vx-muted">Henüz ekip üyesi yok.</p>
+          <div className="mt-4 flex justify-center">{add}</div>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-vx-muted">{rows.length} ekip üyesi · Sıralama ana sayfadaki görünümü belirler</p>
-            <Btn variant="ghost" onClick={addMember}><Plus className="h-4 w-4" /> Yeni üye ekle</Btn>
-          </div>
-          {rows.map((row, i) => {
-            const profile = profiles[row.id]
-            const roles = roleOptions[row.id] || []
+        <ul className="space-y-3">
+          {rows.map((r, i) => {
+            const d = info[r.discordId]
+            const roles = (d && d.roles) || []
             return (
-              <section key={row.id} className="rounded-2xl border border-vx-line bg-vx-surface/60 p-4 sm:p-5">
-                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-white"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-vx-accent/15 text-vx-accent-text"><UsersRound className="h-4 w-4" /></span><span>Ekip üyesi {i + 1}</span></div>
-                  <div className="flex items-center gap-2">
-                    <label className="flex items-center gap-2 rounded-lg border border-vx-line bg-vx-card px-3 py-2 text-xs text-vx-muted">
-                      <span>Sıra</span>
-                      <select aria-label={`${i + 1}. üyenin sırası`} value={i} onChange={(e) => moveTo(row.id, Number(e.target.value))} className="max-w-16 bg-transparent text-sm font-semibold text-white outline-none">
-                        {rows.map((_, index) => <option key={index} value={index} className="bg-vx-card">{index + 1}</option>)}
-                      </select>
-                    </label>
-                    <Btn variant="danger" className="h-9 px-3 text-xs" onClick={() => removeMember(row.id)} title="Bu ekip üyesini listeden kaldır"><Trash2 className="h-4 w-4" /><span>Kaldır</span></Btn>
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <div className="min-w-0 flex-1"><TextField label="Discord kullanıcı ID'si" value={row.discordId} onChange={(v) => { update(i, 'discordId', v.replace(/\D/g, '').slice(0, 20)); setProfiles((p) => ({ ...p, [row.id]: null })); setRoleOptions((p) => ({ ...p, [row.id]: [] })) }} max={20} placeholder="123456789012345678" /></div>
-                      <Btn variant="ghost" onClick={() => fetchDiscord(i, row)} disabled={fetching[row.id]} className="w-full sm:w-auto sm:mb-0.5">{fetching[row.id] ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Discord bilgilerini getir</Btn>
-                    </div>
-                    {profile && (
-                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-vx-line bg-vx-card p-3">
-                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-vx-line bg-vx-surface">{profile.avatar ? <img src={profile.avatar} alt="" className="h-full w-full object-cover" /> : <UserRound className="m-3 h-6 w-6 text-vx-muted" />}</div>
-                        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{profile.username}</p><p className="text-[11px] text-vx-muted">Discord profili doğrulandı · {roles.length} sunucu rolü</p></div>
-                        <a href={`https://discord.com/users/${row.discordId}`} target="_blank" rel="noopener noreferrer" className="shrink-0 text-vx-accent-text hover:text-white" aria-label="Discord profilini aç"><ExternalLink className="h-4 w-4" /></a>
-                      </div>
-                    )}
-                  </div>
-                  <SelectField label="Rol kaynağı" value={row.roleMode || 'manual'} onChange={(v) => { update(i, 'roleMode', v); if (v === 'discord' && roles.length) { const selected = roles.find((r) => r.id === row.roleId) || roles.find((r) => r.assigned && r.color !== '#9b7bff') || roles.find((r) => r.assigned) || roles[0]; if (selected) { update(i, 'roleId', selected.id); update(i, 'role', selected.name); update(i, 'roleColor', selected.color || '#9b7bff') } } }} options={[[ 'manual', 'Manuel rol' ], [ 'discord', 'Discord sunucusundan seç' ]]} />
-                  {row.roleMode === 'discord' && roles.length > 0 ? (
-                    <SelectField label="Sunucu rolü" value={row.roleId || ''} onChange={(id) => { const r = roles.find((x) => x.id === id); update(i, 'roleId', id); update(i, 'role', r?.name || ''); update(i, 'roleColor', r?.color || '#9b7bff') }} options={roles.map((r) => [r.id, `${r.name}${r.assigned ? ' · Üyede' : ''}`])} />
-                  ) : (
-                    <TextField label="Görünen rol adı" value={row.role} onChange={(v) => update(i, 'role', v)} max={60} placeholder="Örn. Founder / Developer" />
-                  )}
+              <li key={r.id} className="rounded-2xl border border-vx-line bg-vx-surface/60 p-4">
+                <div className="grid gap-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto]">
                   <div>
-                    <ColorField label="Rol rengi · HEX" value={row.roleColor || '#9b7bff'} onChange={(v) => update(i, 'roleColor', v)} hint="Renk seçiciyi veya HEX kodunu kullanın." />
-                    <div className="mt-2 flex flex-wrap gap-2">{PRESETS.map((c) => <button key={c} type="button" aria-label={`${c} rengini seç`} title={c} onClick={() => update(i, 'roleColor', c)} className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${row.roleColor?.toLowerCase() === c ? 'border-white ring-2 ring-vx-accent' : 'border-white/20'}`} style={{ background: c }} />)}</div>
+                    <TextField label="Discord kullanıcı ID" value={r.discordId} onChange={(v) => patch(r.id, { discordId: v.replace(/\D/g, '').slice(0, 20) })} max={20} placeholder="123456789012345678" />
+                    <div className="mt-2 flex min-h-[44px] items-center gap-3 rounded-xl border border-vx-line bg-vx-card px-3 py-2 text-[12px]">
+                      {d && d.profile ? (
+                        <>
+                          <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-vx-line bg-vx-surface">{d.profile.avatar ? <img src={d.profile.avatar} alt="" className="h-full w-full object-cover" /> : <UserRound className="m-2 h-5 w-5 text-vx-muted" />}</span>
+                          <span className="min-w-0 flex-1"><b className="block truncate text-[13px] text-white">{d.profile.username}</b><span className="text-emerald-400">Bu ID bu hesaba ait</span></span>
+                          <a href={`https://discord.com/users/${r.discordId}`} target="_blank" rel="noopener noreferrer" className="text-vx-accent-text hover:text-white" aria-label="Discord profilini aç"><ExternalLink className="h-4 w-4" /></a>
+                        </>
+                      ) : d && d.loading ? <span className="text-vx-muted">Hesap aranıyor…</span>
+                        : d && d.error ? <span className="text-rose-400">{d.error}</span>
+                        : <span className="text-vx-muted">ID girilince hesap otomatik gösterilir.</span>}
+                    </div>
                   </div>
-                  <div className="flex items-center rounded-xl border border-vx-line bg-vx-card px-4 py-3"><CheckField label="Ana sayfada göster" checked={row.enabled !== false} onChange={(v) => update(i, 'enabled', v)} /></div>
+                  <div className="space-y-3">
+                    {roles.length > 0 && (
+                      <SelectField label="Sunucu rolü" value={r.roleId || ''} onChange={(id) => { const x = roles.find((q) => q.id === id); patch(r.id, x ? { roleId: id, role: x.name, roleColor: x.color, roleMode: 'discord' } : { roleId: '', roleMode: 'manual' }) }} options={[['', 'Özel rol yaz…'], ...roles.map((x) => [x.id, `${x.name}${x.assigned ? ' · üyede' : ''}`])]} />
+                    )}
+                    {!r.roleId && <TextField label="Görünen rol" value={r.role} onChange={(v) => patch(r.id, { role: v })} max={60} placeholder="Örn. Kurucu, Geliştirici" />}
+                    {!r.roleId && <ColorField label="Rol rengi" value={r.roleColor || '#9b7bff'} onChange={(v) => patch(r.id, { roleColor: v })} />}
+                  </div>
+                  <div className="flex items-start justify-between gap-2 md:flex-col md:items-end">
+                    <CheckField label="Göster" checked={r.enabled !== false} onChange={(v) => patch(r.id, { enabled: v })} />
+                    <div className="flex gap-1.5">
+                      <Btn variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Yukarı"><ArrowUp className="h-3.5 w-3.5" /></Btn>
+                      <Btn variant="ghost" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label="Aşağı"><ArrowDown className="h-3.5 w-3.5" /></Btn>
+                      <Btn variant="danger" onClick={() => confirmDo('Bu üye ekipten çıkarılsın mı?') && setRows((o) => o.filter((x) => x.id !== r.id))} aria-label="Kaldır"><Trash2 className="h-3.5 w-3.5" /></Btn>
+                    </div>
+                  </div>
                 </div>
-                {row.roleMode === 'discord' && !roles.length && <p className="mt-3 text-[11px] text-vx-muted">Sunucu rollerini listelemek için Discord ID girdikten sonra “Discord bilgilerini getir” butonuna basın.</p>}
-              </section>
+              </li>
             )
           })}
-          <Btn variant="ghost" className="w-full" onClick={addMember}><Plus className="h-4 w-4" /> Listeye bir ekip üyesi daha ekle</Btn>
-        </div>
+        </ul>
       )}
     </Card>
   )
