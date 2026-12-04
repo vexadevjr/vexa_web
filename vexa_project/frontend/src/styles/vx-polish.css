@@ -279,11 +279,55 @@ footer.vx-foot { position: relative; overflow: hidden; margin-top: 24px; border:
 .vx-brandtag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgb(var(--vx-accent-text)); }
 
 
-/* Vexstar team cards: quiet ambient glow that follows the member's chosen role colour. */
+/* Vexstar team cards: refined, restrained hover treatment inspired by premium team showcases. */
 .vx-team-section { isolation: isolate; }
-.vx-team-halo { position:absolute; inset:0; pointer-events:none; background:radial-gradient(460px 240px at 90% 0%, rgba(124,82,240,.13), transparent 72%), radial-gradient(380px 220px at 0% 100%, rgba(84,75,170,.08), transparent 72%); }
-.vx-team-card { isolation:isolate; }
-.vx-team-card-glow { position:absolute; inset:-1px; z-index:-1; pointer-events:none; opacity:0; background:radial-gradient(260px 150px at 10% 50%, color-mix(in srgb, var(--team-color) 22%, transparent), transparent 75%); transition:opacity .3s ease; }
-.vx-team-card:hover .vx-team-card-glow { opacity:1; }
-.vx-team-card:hover { box-shadow:0 12px 36px color-mix(in srgb, var(--team-color) 12%, transparent); }
-@media (prefers-reduced-motion: reduce) { .vx-team-card, .vx-team-card-glow { transition:none !important; } }
+.vx-team-halo {
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(460px 240px at 90% 0%, rgba(124,82,240,.13), transparent 72%), radial-gradient(380px 220px at 0% 100%, rgba(84,75,170,.08), transparent 72%);
+}
+.vx-team-card {
+  isolation:isolate;
+  transform:translateZ(0);
+  box-shadow:0 5px 18px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.025);
+  transition:transform .32s cubic-bezier(.2,.75,.25,1), border-color .32s ease, background-color .32s ease, box-shadow .32s ease;
+}
+/* Keep the glow above the card background; a negative stacking level hid it on some browsers. */
+.vx-team-card-glow {
+  position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0;
+  background:radial-gradient(300px 190px at 8% 50%, color-mix(in srgb, var(--team-color, #9b7bff) 19%, transparent), transparent 76%), linear-gradient(115deg, color-mix(in srgb, var(--team-color, #9b7bff) 7%, transparent), transparent 58%);
+  transition:opacity .32s ease;
+}
+.vx-team-card::after {
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none; border-radius:inherit;
+  opacity:0; padding:1px;
+  background:linear-gradient(135deg, color-mix(in srgb, var(--team-color, #9b7bff) 68%, white 12%), rgba(255,255,255,.04) 48%, color-mix(in srgb, var(--team-color, #9b7bff) 35%, transparent));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  transition:opacity .32s ease;
+}
+.vx-team-card > span:not(.vx-team-card-glow), .vx-team-card > svg { z-index:1; }
+.vx-team-card:hover, .vx-team-card:focus-visible {
+  transform:translateY(-5px);
+  border-color:color-mix(in srgb, var(--team-color, #9b7bff) 58%, rgba(255,255,255,.16));
+  background-color:rgba(27,25,43,.96);
+  box-shadow:0 16px 38px rgba(0,0,0,.28), 0 5px 22px color-mix(in srgb, var(--team-color, #9b7bff) 16%, transparent), inset 0 1px 0 rgba(255,255,255,.07);
+  outline:none;
+}
+.vx-team-card:hover .vx-team-card-glow, .vx-team-card:focus-visible .vx-team-card-glow,
+.vx-team-card:hover::after, .vx-team-card:focus-visible::after { opacity:1; }
+.vx-team-card > span:nth-of-type(2) {
+  transition:transform .32s cubic-bezier(.2,.75,.25,1), border-color .32s ease, box-shadow .32s ease;
+}
+.vx-team-card:hover > span:nth-of-type(2), .vx-team-card:focus-visible > span:nth-of-type(2) {
+  transform:scale(1.045);
+  border-color:color-mix(in srgb, var(--team-color, #9b7bff) 58%, white 12%);
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--team-color, #9b7bff) 10%, transparent), 0 0 24px color-mix(in srgb, var(--team-color, #9b7bff) 23%, transparent);
+}
+.vx-team-card:focus-visible { outline:2px solid color-mix(in srgb, var(--team-color, #9b7bff) 75%, white); outline-offset:3px; }
+@media (hover:none) {
+  .vx-team-card:active { transform:scale(.985); border-color:color-mix(in srgb, var(--team-color, #9b7bff) 48%, rgba(255,255,255,.16)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx-team-card, .vx-team-card-glow, .vx-team-card::after, .vx-team-card > span:nth-of-type(2) { transition:none !important; }
+  .vx-team-card:hover, .vx-team-card:focus-visible { transform:none; }
+}
