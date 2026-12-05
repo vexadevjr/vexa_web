@@ -114,4 +114,5 @@ export const admin = {
   auditVerify: () => call('GET', '/audit/verify'),
   paymentSettings: () => call('GET', '/payment-settings'),
   savePaymentSettings: (settings) => call('PUT', '/payment-settings', settings),
+  testPaymentSettings: (settings) => call('POST', '/payment-settings/test', settings),
 }

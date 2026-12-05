@@ -35,7 +35,7 @@ async function request(path, { method = 'GET', body } = {}) {
 
   let res
   try {
-    res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined })
+    res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: path === '/content' ? 'no-store' : 'default' })
   } catch (e) {
     throw new ApiError('Sunucuya ulaşılamadı. Lütfen daha sonra tekrar deneyin.', 0)
   }
