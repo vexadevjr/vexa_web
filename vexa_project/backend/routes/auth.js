@@ -14,6 +14,7 @@ const { validate, fail, str } = require('../utils/validate')
 const cookies = require('../utils/cookies')
 const jwt = require('jsonwebtoken')
 const mailer = require('../services/mailer')
+const discordEvents = require('../services/discordEvents')
 
 // e-posta bağlantıları (doğrulama / şifre sıfırlama): müşteri oturum anahtarından ayrı bir anahtarla imzalanır
 const mailSecret = crypto.createHash('sha256').update(`${config.jwtSecret}:vexstar-mail`).digest('hex')
@@ -101,6 +102,7 @@ router.post('/login', requireDb, authLimiter, async (req, res, next) => {
       return res.status(401).json({ message: 'E-posta veya şifre hatalı. Google/Discord ile kayıt olduysanız o seçeneği kullanın.' })
     }
     if (mailer.enabled && !user.emailVerified) return needsVerification(res, user)
+    discordEvents.authEvent('login', user)
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
@@ -128,6 +130,7 @@ router.post('/verify-code', requireDb, authLimiter, async (req, res, next) => {
       await User.updateOne({ _id: user._id }, { $set: { emailVerified: true, verifyAttempts: 0 }, $unset: { verifyCodeHash: 1, verifyCodeExpires: 1 } })
       user.emailVerified = true
     }
+    discordEvents.authEvent('login', user)
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
@@ -290,6 +293,7 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
     if (!profile.id || !email || !profile.verified) return bounce(res, 'email_unverified')
     const displayName = str(profile.name, 80) || email.split('@')[0]
 
+    let created = false
     let user = await User.findOne({ [p.idField]: String(profile.id) })
     if (!user) {
       user = await User.findOne({ email }).select('+passwordHash')
@@ -301,6 +305,7 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
         if (!user.emailVerified && user.passwordHash) await User.updateOne({ _id: user._id }, { $set: update, $unset: { passwordHash: 1 } })
         else await User.updateOne({ _id: user._id }, { $set: update })
       } else {
+        created = true
         user = await User.create({ name: displayName, email, emailVerified: name === 'discord' || !mailer.enabled, termsAcceptedAt: new Date(), termsVersion: '2026-11-14', [p.idField]: String(profile.id) })
       }
     }
@@ -317,7 +322,7 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
     }
 
     const one = crypto.randomBytes(32).toString('hex')
-    codes.set(one, { userId: String(user._id), exp: Date.now() + 60000 })
+    codes.set(one, { userId: String(user._id), exp: Date.now() + 60000, isNew: created })
     for (const [k, v] of codes) if (v.exp < Date.now()) codes.delete(k)
     res.redirect(`/?oauth=${one}`)
   } catch (err) {
@@ -337,6 +342,7 @@ router.post('/exchange', requireDb, authLimiter, async (req, res, next) => {
     if (user && user.disabled) return res.status(400).json({ message: 'Hesabınız askıya alınmıştır.' })
     if (!user) return res.status(400).json({ message: 'Hesap bulunamadı.' })
     if (mailer.enabled && !user.emailVerified) return res.status(400).json({ message: 'E-posta adresinizi doğrulamanız gerekiyor.' })
+    discordEvents.authEvent(entry.isNew ? 'register' : 'login', user)
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)

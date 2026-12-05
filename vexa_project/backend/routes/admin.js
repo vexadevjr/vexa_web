@@ -27,6 +27,7 @@ const live = require('../utils/live')
 const Coupon = require('../models/Coupon')
 const mailer = require('../services/mailer')
 const { sendOrderDelivered } = require('../services/discordOrders')
+const discordEvents = require('../services/discordEvents')
 const cleanup = require('../services/cleanup')
 const { toCsv } = require('../utils/csv')
 
@@ -813,6 +814,7 @@ router.patch('/orders/:orderNo', async (req, res, next) => {
       if (req.body.status === 'teslim-edildi' && was !== 'teslim-edildi') {
         try { await sendOrderDelivered(order) } catch (discordError) { console.error('[discord:orders] delivery notification failed:', discordError.message) }
       }
+      discordEvents.orderEvent(req.body.status, order)
       live.toUser(order.user, 'order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
       live.toAdmin('order', { action: 'status', id: order.orderNo, label: order.productName, status: order.status })
       mailer.orderStatus(order)

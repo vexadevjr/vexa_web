@@ -61,4 +61,6 @@ module.exports = Object.freeze({
   adminDiscordIds: list(process.env.ADMIN_DISCORD_IDS),
   discordBot: { token: process.env.DISCORD_BOT_TOKEN || '', orderChannelId: process.env.DISCORD_ORDER_CHANNEL_ID || '' },
   discordGuildId: process.env.DISCORD_GUILD_ID || process.env.DISCORD_SERVER_ID || '',
+  // Discord botunun /api/bot uç noktalarına erişim anahtarı (en az 32 karakter; boşsa uç noktalar kapalıdır)
+  botApiKey: (process.env.BOT_API_KEY || '').trim(),
 })

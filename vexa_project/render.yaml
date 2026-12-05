@@ -49,6 +49,8 @@ services:
         sync: false
       - key: DISCORD_CLIENT_SECRET
         sync: false
+      - key: BOT_API_KEY # Discord botu ile paylaşılan gizli anahtar (en az 32 karakter)
+        sync: false
       # Optional: only when the frontend is hosted on a different origin than this service
       # - key: CORS_ORIGIN
       #   value: https://your-domain.com
