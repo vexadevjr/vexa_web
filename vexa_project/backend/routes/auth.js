@@ -14,8 +14,8 @@ const { validate, fail, str } = require('../utils/validate')
 const cookies = require('../utils/cookies')
 const jwt = require('jsonwebtoken')
 const mailer = require('../services/mailer')
+const { logSiteAuth } = require('../services/discordAuthLog')
 
-// e-posta bağlantıları (doğrulama / şifre sıfırlama): müşteri oturum anahtarından ayrı bir anahtarla imzalanır
 const mailSecret = crypto.createHash('sha256').update(`${config.jwtSecret}:vexstar-mail`).digest('hex')
 const mailToken = (payload, expiresIn) => jwt.sign(payload, mailSecret, { algorithm: 'HS256', expiresIn })
 const mailVerify = (token, purpose) => {
@@ -23,11 +23,12 @@ const mailVerify = (token, purpose) => {
   if (p.purpose !== purpose) throw new Error('purpose')
   return p
 }
-// 6 haneli kod ile e-posta doğrulama: kod yalnızca özet (hash) olarak saklanır, 10 dakika geçerlidir, 5 hatalı denemede iptal olur
+
 const maskEmail = (e) => { const [u, d] = String(e).split('@'); return `${u.slice(0, 2)}${'*'.repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d}` }
 const codeHash = (uid, code) => crypto.createHash('sha256').update(`${uid}:${code}:${mailSecret}`).digest('hex')
 const pendingToken = (u) => mailToken({ sub: String(u._id), purpose: 'pending', m: maskEmail(u.email) }, '30m')
 const COOLDOWN_MS = 45000
+
 async function issueCode(user) {
   const now = Date.now()
   const last = user.verifyLastSent ? new Date(user.verifyLastSent).getTime() : 0
@@ -37,6 +38,7 @@ async function issueCode(user) {
   await mailer.verifyCode(user, code)
   return { sent: true }
 }
+
 const needsVerification = async (res, user, status = 200) => {
   const r = await issueCode(user)
   return res.status(status).json({ needsVerification: true, pending: pendingToken(user), masked: maskEmail(user.email), wait: r.wait || 45 })
@@ -66,9 +68,7 @@ const publicUser = (u) => ({
   mailEnabled: mailer.enabled,
 })
 
-// compared against when the e-mail is unknown (or the account has no password), so response time does not reveal it
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', config.bcryptRounds)
-
 router.post('/register', requireDb, authLimiter, async (req, res, next) => {
   try {
     const { value, errors, ok } = validate(registerRules, req.body)
@@ -80,7 +80,8 @@ router.post('/register', requireDb, authLimiter, async (req, res, next) => {
     }
     const passwordHash = await bcrypt.hash(value.password, config.bcryptRounds)
     const user = await User.create({ name: value.name, email: value.email, passwordHash, emailVerified: false, termsAcceptedAt: new Date(), termsVersion: '2026-11-14' })
-    if (mailer.enabled) return needsVerification(res, user, 201) // doğrulanmadan oturum açılmaz, hesap etkin değildir
+    logSiteAuth({ type: 'register', user, method: 'E-posta' })
+    if (mailer.enabled) return needsVerification(res, user, 201)
     res.status(201).json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     if (err && err.code === 11000) return res.status(409).json({ message: 'Bu e-posta adresi ile zaten bir hesap var.' })
@@ -101,13 +102,13 @@ router.post('/login', requireDb, authLimiter, async (req, res, next) => {
       return res.status(401).json({ message: 'E-posta veya şifre hatalı. Google/Discord ile kayıt olduysanız o seçeneği kullanın.' })
     }
     if (mailer.enabled && !user.emailVerified) return needsVerification(res, user)
+    logSiteAuth({ type: 'login', user, method: 'E-posta' })
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
   }
 })
 
-// ───────── e-posta doğrulama ve şifre sıfırlama ─────────
 router.post('/verify-code', requireDb, authLimiter, async (req, res, next) => {
   try {
     let p
@@ -128,6 +129,7 @@ router.post('/verify-code', requireDb, authLimiter, async (req, res, next) => {
       await User.updateOne({ _id: user._id }, { $set: { emailVerified: true, verifyAttempts: 0 }, $unset: { verifyCodeHash: 1, verifyCodeExpires: 1 } })
       user.emailVerified = true
     }
+    logSiteAuth({ type: 'login', user, method: user.googleId ? 'Google (Kod Onaylı)' : 'E-posta (Kod Onaylı)' })
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
@@ -148,7 +150,6 @@ router.post('/verify-code/resend', requireDb, authLimiter, async (req, res, next
     next(err)
   }
 })
-
 router.get('/verify', requireDb, authLimiter, async (req, res) => {
   try {
     const p = mailVerify(req.query.token, 'verify')
@@ -159,7 +160,6 @@ router.get('/verify', requireDb, authLimiter, async (req, res) => {
   }
 })
 
-// Her zaman aynı yanıt: e-postanın kayıtlı olup olmadığı açığa çıkmaz.
 router.post('/forgot', requireDb, authLimiter, async (req, res, next) => {
   try {
     const { value, ok } = validate({ email: { type: 'email', required: true } }, req.body)
@@ -182,7 +182,7 @@ router.post('/reset', requireDb, authLimiter, async (req, res, next) => {
     const user = await User.findById(p.sub).select('+passwordHash')
     if (!user || user.disabled || fingerprint(user.passwordHash) !== p.ph) return res.status(400).json({ message: 'Bu bağlantı daha önce kullanılmış veya geçersiz. Lütfen yeniden talep edin.' })
     user.passwordHash = await bcrypt.hash(pw, config.bcryptRounds)
-    user.emailVerified = true // bağlantıya e-posta kutusundan ulaştığı için adres doğrulanmış sayılır
+    user.emailVerified = true
     await user.save()
     res.json({ ok: true, message: 'Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz.' })
   } catch (err) {
@@ -200,31 +200,29 @@ router.get('/me', requireDb, requireAuth, async (req, res, next) => {
   }
 })
 
-// ───────────────────────── Google / Discord (OAuth 2.0 authorization-code flow) ─────────────────────────
-
 const PROVIDERS = {
   google: {
-    authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-    tokenUrl: 'https://oauth2.googleapis.com/token',
-    profileUrl: 'https://openidconnect.googleapis.com/v1/userinfo',
+    authUrl: 'https://google.com',
+    tokenUrl: 'https://googleapis.com',
+    profileUrl: 'https://googleapis.com',
     scope: 'openid email profile',
     extra: { prompt: 'select_account' },
     idField: 'googleId',
     profile: (p) => ({ id: p.sub, email: p.email, verified: p.email_verified === true, name: p.name || p.given_name, avatar: p.picture }),
   },
   discord: {
-    authUrl: 'https://discord.com/oauth2/authorize',
-    tokenUrl: 'https://discord.com/api/oauth2/token',
-    profileUrl: 'https://discord.com/api/users/@me',
+    authUrl: 'https://discord.com',
+    tokenUrl: 'https://discord.com',
+    profileUrl: 'https://discord.com',
     scope: 'identify email',
     extra: { prompt: 'none' },
     idField: 'discordId',
-    profile: (p) => ({ id: p.id, email: p.email, verified: p.verified === true, name: p.global_name || p.username, avatar: p.avatar ? `https://cdn.discordapp.com/avatars/${p.id}/${p.avatar}.png?size=128` : '' }),
+    profile: (p) => ({ id: p.id, email: p.email, verified: p.verified === true, name: p.global_name || p.username, avatar: p.avatar ? `https://discordapp.com{p.id}/${p.avatar}.png?size=128` : '' }),
   },
 }
 
 const STATE_COOKIE = 'vx_oauth'
-const codes = new Map() // one-time login codes: code -> { userId, exp }
+const codes = new Map()
 const redirectUri = (name) => `${config.publicUrl}/api/auth/${name}/callback`
 const configured = (name) => Boolean(config.oauth[name] && config.oauth[name].id && config.oauth[name].secret)
 const bounce = (res, reason) => res.redirect(`/?auth_error=${encodeURIComponent(reason)}`)
@@ -249,7 +247,6 @@ router.get('/:provider(google|discord)', authLimiter, (req, res) => {
   })
   res.redirect(`${p.authUrl}?${q}`)
 })
-
 async function fetchJson(url, options) {
   const r = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
@@ -294,22 +291,19 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
     if (!user) {
       user = await User.findOne({ email }).select('+passwordHash')
       if (user) {
-        // Linking to an existing account. If that account's e-mail was never verified, somebody else may have
-        // registered it in advance: drop its password so only the real owner (via Google/Discord) can sign in.
-        const exempt = name === 'discord' // Discord girişi doğrulama kodundan muaftır; Google girişi kodla doğrulanır
+        const exempt = name === 'discord'
         const update = exempt ? { [p.idField]: String(profile.id), emailVerified: true } : { [p.idField]: String(profile.id) }
         if (!user.emailVerified && user.passwordHash) await User.updateOne({ _id: user._id }, { $set: update, $unset: { passwordHash: 1 } })
         else await User.updateOne({ _id: user._id }, { $set: update })
       } else {
         user = await User.create({ name: displayName, email, emailVerified: name === 'discord' || !mailer.enabled, termsAcceptedAt: new Date(), termsVersion: '2026-11-14', [p.idField]: String(profile.id) })
+        logSiteAuth({ type: 'register', user, method: name === 'discord' ? 'Discord' : 'Google' })
       }
     }
 
-    // keep the profile picture in sync with the provider (https URLs only)
     const pic = typeof profile.avatar === 'string' && /^https:\/\/[^\s]{1,480}$/.test(profile.avatar) ? profile.avatar : ''
     if (pic) await User.updateOne({ _id: user._id }, { $set: { avatar: pic } })
 
-    // Google ile girişte de (e-posta ile kayıt gibi) hesap, 6 haneli kodla doğrulanmadan etkin olmaz
     const fresh = await User.findById(user._id)
     if (mailer.enabled && !fresh.emailVerified) {
       const r = await issueCode(fresh)
@@ -326,7 +320,6 @@ router.get('/:provider(google|discord)/callback', authLimiter, async (req, res) 
   }
 })
 
-// The browser trades the one-time code for a normal session token (the token itself never appears in a URL).
 router.post('/exchange', requireDb, authLimiter, async (req, res, next) => {
   try {
     const code = str(req.body && req.body.code, 100)
@@ -337,13 +330,13 @@ router.post('/exchange', requireDb, authLimiter, async (req, res, next) => {
     if (user && user.disabled) return res.status(400).json({ message: 'Hesabınız askıya alınmıştır.' })
     if (!user) return res.status(400).json({ message: 'Hesap bulunamadı.' })
     if (mailer.enabled && !user.emailVerified) return res.status(400).json({ message: 'E-posta adresinizi doğrulamanız gerekiyor.' })
+    const loginMethod = user.discordId ? 'Discord' : user.googleId ? 'Google' : 'OAuth'
+    logSiteAuth({ type: 'login', user, method: loginMethod })
     res.json({ token: sign(user), user: publicUser(user) })
   } catch (err) {
     next(err)
   }
 })
-
-// ───────────────────────── account settings ─────────────────────────
 
 router.patch('/profile', requireDb, authLimiter, requireAuth, async (req, res, next) => {
   try {
@@ -357,7 +350,6 @@ router.patch('/profile', requireDb, authLimiter, requireAuth, async (req, res, n
   }
 })
 
-// Change the password, or add one to an account created with Google / Discord.
 router.post('/password', requireDb, authLimiter, requireAuth, async (req, res, next) => {
   try {
     const user = await User.findById(req.auth.sub).select('+passwordHash')
@@ -379,7 +371,6 @@ router.post('/password', requireDb, authLimiter, requireAuth, async (req, res, n
   }
 })
 
-// Delete the account. Orders / tickets are kept anonymously for accounting; reviews are removed.
 router.post('/account/delete', requireDb, authLimiter, requireAuth, async (req, res, next) => {
   try {
     const user = await User.findById(req.auth.sub).select('+passwordHash')
