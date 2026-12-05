@@ -136,7 +136,7 @@ function PublicApp() {
   if (!ready || splashVisible) return <Splash exiting={ready} />
 
   return (
-    <div className="min-h-screen text-white">
+    <div className="vx-storefront min-h-screen text-white">
       <Seo />
       <ScrollUi />
       <ScrollManager />
