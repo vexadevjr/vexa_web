@@ -14,7 +14,7 @@ router.get('/', async (req, res, next) => {
       for (const r of rows) out[r.key.slice(8)] = r.value
       if (Array.isArray(out.team)) out.team = await enrichTeam(out.team)
     }
-    res.set('Cache-Control', 'public, max-age=30')
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate')
     res.json({ content: out })
   } catch (err) {
     next(err)

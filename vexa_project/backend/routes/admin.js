@@ -1151,32 +1151,110 @@ router.post('/maintenance/cleanup', async (req, res, next) => {
 })
 
 
-// Payment provider settings: credentials are encrypted at rest and never returned to the browser.
+// Payment provider settings: environment-specific credentials are encrypted at rest.
+const paymentFields = {
+  iyzico: ['apiKey', 'secretKey'],
+  paytr: ['merchantId', 'merchantKey', 'merchantSalt'],
+}
+const paymentPublic = (v = {}) => {
+  const envs = {}
+  for (const env of ['sandbox', 'production']) {
+    const c = (v.credentials && v.credentials[env]) || {}
+    const legacy = env === (v.environment || 'sandbox')
+    envs[env] = {
+      iyzico: { apiKeyConfigured: Boolean(c.iyzico?.apiKeyBox || (legacy && v.apiKeyBox)), secretKeyConfigured: Boolean(c.iyzico?.secretKeyBox || (legacy && v.secretKeyBox)) },
+      paytr: Object.fromEntries(paymentFields.paytr.map((k) => [k + 'Configured', Boolean(c.paytr?.[k + 'Box'])])),
+    }
+  }
+  return { mode: ['manual', 'iyzico', 'paytr'].includes(v.mode) ? v.mode : 'manual', environment: v.environment === 'production' ? 'production' : 'sandbox', credentials: envs, merchantPageUrl: v.merchantPageUrl || '' }
+}
 router.get('/payment-settings', async (req, res, next) => {
   try {
     const row = await Setting.findOne({ key: 'payment:provider' }).lean()
-    const v = row && row.value || {}
-    res.json({ mode: v.mode === 'iyzico' ? 'iyzico' : 'manual', environment: v.environment === 'production' ? 'production' : 'sandbox', apiKeyConfigured: Boolean(v.apiKeyBox), secretConfigured: Boolean(v.secretKeyBox), callbackUrl: `${config.publicUrl}/api/payments/iyzico/callback`, merchantPageUrl: v.merchantPageUrl || '' })
+    res.json(paymentPublic((row && row.value) || {}))
   } catch (e) { next(e) }
 })
 router.put('/payment-settings', async (req, res, next) => {
   try {
     const b = req.body || {}
-    const mode = b.mode === 'iyzico' ? 'iyzico' : b.mode === 'manual' ? 'manual' : null
-    const environment = b.environment === 'production' ? 'production' : b.environment === 'sandbox' ? 'sandbox' : null
+    const mode = ['manual', 'iyzico', 'paytr'].includes(b.mode) ? b.mode : null
+    const environment = ['sandbox', 'production'].includes(b.environment) ? b.environment : null
     if (!mode || !environment) return res.status(400).json({ message: 'Geçersiz ödeme ayarı.' })
     const oldRow = await Setting.findOne({ key: 'payment:provider' }).lean()
-    const old = oldRow && oldRow.value || {}
-    const apiKey = typeof b.apiKey === 'string' ? b.apiKey.trim() : ''
-    const secretKey = typeof b.secretKey === 'string' ? b.secretKey.trim() : ''
-    if (apiKey.length > 200 || secretKey.length > 200 || (apiKey && !/^[\w-]+$/.test(apiKey)) || (secretKey && !/^[\w-]+$/.test(secretKey))) return res.status(400).json({ message: 'API bilgileri geçersiz.' })
+    const old = (oldRow && oldRow.value) || {}
+    const credentials = { sandbox: { ...(old.credentials?.sandbox || {}) }, production: { ...(old.credentials?.production || {}) } }
+    // Migrate the previous single-environment iyzico fields without losing saved keys.
+    const oldEnv = old.environment === 'production' ? 'production' : 'sandbox'
+    if (!credentials[oldEnv].iyzico && (old.apiKeyBox || old.secretKeyBox)) credentials[oldEnv].iyzico = { apiKeyBox: old.apiKeyBox || '', secretKeyBox: old.secretKeyBox || '' }
+    const incoming = b.credentials && b.credentials[environment] || {}
+    for (const provider of ['iyzico', 'paytr']) {
+      const next = { ...(credentials[environment][provider] || {}) }
+      for (const field of paymentFields[provider]) {
+        const raw = typeof incoming[provider]?.[field] === 'string' ? incoming[provider][field].trim() : ''
+        if (raw.length > 500 || /[\r\n]/.test(raw)) return res.status(400).json({ message: `${field} alanı geçersiz.` })
+        if (raw) next[field + 'Box'] = encrypt(raw)
+      }
+      if (Object.keys(next).length) credentials[environment][provider] = next
+    }
     const merchantPageUrl = typeof b.merchantPageUrl === 'string' ? b.merchantPageUrl.trim() : (old.merchantPageUrl || '')
     if (merchantPageUrl && (!/^https:\/\//i.test(merchantPageUrl) || merchantPageUrl.length > 500)) return res.status(400).json({ message: 'Bağlantı HTTPS olmalı ve 500 karakteri aşmamalı.' })
-    const value = { mode, environment, apiKeyBox: apiKey ? encrypt(apiKey) : old.apiKeyBox || '', secretKeyBox: secretKey ? encrypt(secretKey) : old.secretKeyBox || '', merchantPageUrl }
-    if (mode === 'iyzico' && (!value.apiKeyBox || !value.secretKeyBox)) return res.status(400).json({ message: 'iyzico modunu açmak için API anahtarı ve gizli anahtar gereklidir.' })
+    const selected = credentials[environment][mode] || {}
+    const required = paymentFields[mode] || []
+    if (mode !== 'manual' && required.some((k) => !selected[k + 'Box'])) return res.status(400).json({ message: `${mode} için ${required.join(', ')} bilgilerinin tamamı gereklidir. Seçili ortamın anahtarlarını girin.` })
+    const value = { mode, environment, credentials, merchantPageUrl }
     await Setting.updateOne({ key: 'payment:provider' }, { $set: { value } }, { upsert: true })
     await audit.record(req, 'ayar', 'ODEME_AYARLARI', `Ödeme sağlayıcısı ${mode} olarak ayarlandı`, { mode, environment })
-    res.json({ ok: true, mode, environment, apiKeyConfigured: Boolean(value.apiKeyBox), secretConfigured: Boolean(value.secretKeyBox), callbackUrl: `${config.publicUrl}/api/payments/iyzico/callback`, merchantPageUrl })
+    res.json({ ok: true, ...paymentPublic(value) })
+  } catch (e) { next(e) }
+})
+router.post('/payment-settings/test', async (req, res, next) => {
+  try {
+    const b = req.body || {}
+    const provider = b.provider === 'paytr' ? 'paytr' : b.provider === 'iyzico' ? 'iyzico' : null
+    const environment = b.environment === 'production' ? 'production' : b.environment === 'sandbox' ? 'sandbox' : null
+    if (!provider || !environment) return res.status(400).json({ message: 'Test sağlayıcısı veya ortamı geçersiz.' })
+    const fields = paymentFields[provider]
+    const supplied = b.credentials && b.credentials[environment] && b.credentials[environment][provider] || {}
+    const row = await Setting.findOne({ key: 'payment:provider' }).lean()
+    const stored = row?.value?.credentials?.[environment]?.[provider] || {}
+    const legacy = provider === 'iyzico' && environment === (row?.value?.environment || 'sandbox') ? row?.value || {} : {}
+    const values = {}
+    for (const field of fields) {
+      const raw = typeof supplied[field] === 'string' ? supplied[field].trim() : ''
+      const box = raw ? encrypt(raw) : stored[field + 'Box'] || (field === 'apiKey' ? legacy.apiKeyBox : field === 'secretKey' ? legacy.secretKeyBox : '')
+      if (!box) return res.status(400).json({ message: `${field} bilgisi eksik.` })
+      values[field] = raw || decrypt(box)
+    }
+    const crypto = require('crypto')
+    const base = environment === 'sandbox' ? 'https://sandbox-api.iyzipay.com' : 'https://api.iyzipay.com'
+    if (provider === 'iyzico') {
+      const uri = '/payment/iyzipos/checkoutform/initialize/auth/ecom'
+      const randomKey = `${Date.now()}${crypto.randomBytes(6).toString('hex')}`
+      const body = { locale: 'tr', conversationId: `VXTEST${Date.now()}`, price: '1.00', paidPrice: '1.00', currency: 'TRY', basketId: `VXTEST${Date.now()}`, paymentGroup: 'PRODUCT', callbackUrl: `${config.publicUrl}/api/payments/iyzico/callback`, enabledInstallments: [1], buyer: { id: 'VX-TEST', name: 'Test', surname: 'User', identityNumber: '11111111111', email: 'test@example.com', gsmNumber: '+905000000000', registrationAddress: 'Test adresi', city: 'Istanbul', country: 'Turkey', ip: '8.8.8.8' }, billingAddress: { address: 'Test adresi', contactName: 'Test User', city: 'Istanbul', country: 'Turkey' }, basketItems: [{ id: 'VX-TEST', price: '1.00', name: 'Bağlantı testi', category1: 'Test', itemType: 'VIRTUAL' }] }
+      const payload = JSON.stringify(body)
+      const signature = crypto.createHmac('sha256', values.secretKey).update(randomKey + uri + payload).digest('hex')
+      const auth = Buffer.from(`apiKey:${values.apiKey}&randomKey:${randomKey}&signature:${signature}`).toString('base64')
+      const response = await fetch(base + uri, { method: 'POST', headers: { Authorization: `IYZWSv2 ${auth}`, 'x-iyzi-rnd': randomKey, 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(15000) })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || data.status !== 'success' || !data.token) return res.status(400).json({ message: data.errorMessage || `iyzico bağlantı testi başarısız (${data.errorCode || response.status}).` })
+      return res.json({ ok: true, message: `${environment === 'sandbox' ? 'Test' : 'Canlı'} iyzico API bağlantısı başarılı. Test ödeme formu başlatıldı; tahsilat yapılmadı.` })
+    }
+    const merchantId = values.merchantId
+    const merchantKey = values.merchantKey
+    const merchantSalt = values.merchantSalt
+    const userIp = require('../utils/clientIp').clientIp(req) !== 'unknown' ? require('../utils/clientIp').clientIp(req) : '8.8.8.8'
+    const merchantOid = `VXTEST${Date.now()}`
+    const email = 'test@example.com'
+    const amount = '100'
+    const basket = Buffer.from(JSON.stringify([['Vexstar bağlantı testi', '1.00']])).toString('base64')
+    const noInstallment = '1', maxInstallment = '0', currency = 'TL', testMode = '1'
+    const hashText = merchantId + userIp + merchantOid + email + amount + basket + noInstallment + maxInstallment + currency + testMode + merchantSalt
+    const token = crypto.createHmac('sha256', merchantKey).update(hashText).digest('base64')
+    const form = new URLSearchParams({ merchant_id: merchantId, user_ip: userIp, merchant_oid: merchantOid, email, payment_amount: amount, paytr_token: token, user_basket: basket, no_installment: noInstallment, max_installment: maxInstallment, currency, test_mode: testMode, debug_on: '1', timeout_limit: '5', lang: 'tr', user_name: 'Test User', user_address: 'Test adresi', user_phone: '05555555555', merchant_ok_url: `${config.publicUrl}/hesap/siparislerim`, merchant_fail_url: `${config.publicUrl}/hesap/siparislerim` })
+    const response = await fetch('https://www.paytr.com/odeme/api/get-token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form, signal: AbortSignal.timeout(15000) })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || data.status !== 'success' || !data.token) return res.status(400).json({ message: data.reason || `PayTR bağlantı testi başarısız (${response.status}).` })
+    res.json({ ok: true, message: 'PayTR API bağlantısı başarılı. Test modu için ödeme oturumu oluşturuldu; tahsilat yapılmadı.' })
   } catch (e) { next(e) }
 })
 
