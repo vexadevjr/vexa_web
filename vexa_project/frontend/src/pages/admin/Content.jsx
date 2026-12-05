@@ -196,10 +196,11 @@ function SectionEditor({ section, initial, onSaved, onReset }) {
   )
 }
 
-// Announcement banner: ready-made looks, free two-colour gradients, icon, schedule, live desktop + mobile preview.
+// Announcement banner: ready-made looks, free two-colour gradients, icon, schedule, live preview (desktop / mobile toggle).
 function AnnouncementEditor({ initial, onSaved, onReset }) {
   const [v, setV] = useState(() => ({ ...ANN_BLANK, ...initial }))
   const [busy, setBusy] = useState(false)
+  const [mobile, setMobile] = useState(false)
   const [toast, push] = useToast()
   const set = (k) => (x) => setV((o) => ({ ...o, [k]: x }))
   const pv = v.title || v.text ? v : { ...v, text: 'Duyuru metni burada görünür.' }
@@ -244,9 +245,14 @@ function AnnouncementEditor({ initial, onSaved, onReset }) {
     >
       {toast}
       <div className="mb-6 space-y-3 rounded-xl border border-vx-line bg-vx-bg/70 p-4">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-vx-muted">Canlı önizleme</div>
-        <AnnouncementPill data={pv} preview className="w-full max-w-[720px]" />
-        <AnnouncementPill data={pv} preview className="w-full max-w-[340px]" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-vx-muted">Canlı önizleme</div>
+          <div className="flex gap-1.5">
+            <Btn variant={mobile ? 'ghost' : 'primary'} onClick={() => setMobile(false)}>Masaüstü</Btn>
+            <Btn variant={mobile ? 'primary' : 'ghost'} onClick={() => setMobile(true)}>Mobil</Btn>
+          </div>
+        </div>
+        <AnnouncementPill data={pv} preview className={`w-full ${mobile ? 'max-w-[340px]' : 'max-w-[720px]'}`} />
       </div>
 
       <div className="flex flex-wrap gap-x-8 gap-y-3">

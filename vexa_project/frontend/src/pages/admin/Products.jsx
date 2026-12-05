@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Copy, ExternalLink, Star, ChevronDown } from 'lucide-react'
 import { admin } from '../../lib/adminApi.js'
 import Modal from '../../components/Modal.jsx'
-import { ORDER_FIELD_PRESETS, PRESET_KEYS } from '../../config/orderFields.js'
+import { ORDER_FIELD_PRESETS, PRESET_KEYS, GROUP_LABELS } from '../../config/orderFields.js'
 import { ICON_OPTIONS, iconFor, slugify } from '../../lib/categories.js'
 import SetupChecklist from './SetupChecklist.jsx'
 import { Card, Btn, Badge, Empty, TextField, AreaField, SelectField, CheckField, ImageUploader, useAdmin, useLoad, useToast, confirmDo } from './ui.jsx'
@@ -37,30 +37,47 @@ const toPayload = (f) => ({
   requirements: lines(f.requirements), metaTitle: f.metaTitle, metaDescription: f.metaDescription, popular: f.popular, active: f.active,
 })
 
-function OrderFieldsEditor({ value = [], onChange }) {
+const TEMPLATES = {
+  web: [['brandName', true, ''], ['botLogo', false, 'Logo'], ['domainName', false, ''], ['referenceUrl', false, ''], ['brandColors', false, '']],
+  discord: [['discordUsername', true, ''], ['discordServerId', true, ''], ['botToken', true, ''], ['botName', true, ''], ['botLogo', false, 'Bot Logosu'], ['serverInvite', false, '']],
+}
+
+// Groups: Genel + Web are always offered; Discord fields only appear for Discord categories, products already using them, or on request.
+function OrderFieldsEditor({ value = [], onChange, category = '' }) {
+  const [more, setMore] = useState(false)
   const find = (key) => value.find((d) => d.key === key)
   const toggle = (key, on) => onChange(on ? [...value, { key, required: false, label: '' }] : value.filter((d) => d.key !== key))
   const patch = (key, p) => onChange(value.map((d) => (d.key === key ? { ...d, ...p } : d)))
+  const discord = more || /discord/i.test(category) || value.some((d) => (ORDER_FIELD_PRESETS[d.key] || {}).group === 'discord')
+  const groups = ['general', 'web', ...(discord ? ['discord'] : [])]
+  const apply = (name) => onChange([...value.filter((d) => /^custom_/.test(d.key)), ...TEMPLATES[name].map(([key, required, label]) => ({ key, required, label }))])
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <Btn variant="ghost" onClick={() => onChange(PRESET_KEYS.map((key) => ({ key, required: key !== 'botLogo' && key !== 'serverInvite', label: '' })))}>Bot kurulumu şablonu</Btn>
+        <Btn variant="ghost" onClick={() => apply('web')}>Web sitesi şablonu</Btn>
+        {discord ? <Btn variant="ghost" onClick={() => apply('discord')}>Bot kurulumu şablonu</Btn> : <Btn variant="ghost" onClick={() => setMore(true)}>Discord alanlarını göster</Btn>}
         <Btn variant="ghost" onClick={() => onChange([])}>Hepsini kapat</Btn>
       </div>
-      <ul className="divide-y divide-vx-line/60 rounded-xl border border-vx-line bg-vx-surface">
-        {PRESET_KEYS.map((key) => {
-          const d = find(key)
-          return (
-            <li key={key} className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3">
-              <div className="min-w-[200px] flex-1 text-[14px] font-semibold text-white">{ORDER_FIELD_PRESETS[key].label}{key === 'botToken' && <span className="ml-2 text-[11px] font-normal text-vx-muted">şifreli saklanır, teslimde silinir</span>}</div>
-              <CheckField label="İste" checked={Boolean(d)} onChange={(on) => toggle(key, on)} />
-              <label className={`inline-flex items-center gap-2 text-[13px] ${d ? 'text-zinc-200' : 'text-zinc-600'}`}>
-                <input type="checkbox" className="h-4 w-4 accent-violet-500" disabled={!d} checked={Boolean(d && d.required)} onChange={(e) => patch(key, { required: e.target.checked })} /> Zorunlu
-              </label>
-            </li>
-          )
-        })}
-      </ul>
+      {groups.map((g) => (
+        <div key={g}>
+          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-vx-muted">{GROUP_LABELS[g]}</div>
+          <ul className="divide-y divide-vx-line/60 rounded-xl border border-vx-line bg-vx-surface">
+            {PRESET_KEYS.filter((k) => ORDER_FIELD_PRESETS[k].group === g).map((key) => {
+              const d = find(key)
+              return (
+                <li key={key} className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3">
+                  <div className="min-w-[200px] flex-1 text-[14px] font-semibold text-white">{ORDER_FIELD_PRESETS[key].label}{key === 'botToken' && <span className="ml-2 text-[11px] font-normal text-vx-muted">şifreli saklanır, teslimde silinir</span>}</div>
+                  {d && <input className="h-9 w-44 rounded-lg border border-vx-line bg-vx-card px-3 text-[13px] text-white outline-none" placeholder="Görünen ad (isteğe bağlı)" maxLength={60} value={d.label || ''} onChange={(e) => patch(key, { label: e.target.value })} aria-label={`${ORDER_FIELD_PRESETS[key].label} görünen ad`} />}
+                  <CheckField label="İste" checked={Boolean(d)} onChange={(on) => toggle(key, on)} />
+                  <label className={`inline-flex items-center gap-2 text-[13px] ${d ? 'text-zinc-200' : 'text-zinc-600'}`}>
+                    <input type="checkbox" className="h-4 w-4 accent-violet-500" disabled={!d} checked={Boolean(d && d.required)} onChange={(e) => patch(key, { required: e.target.checked })} /> Zorunlu
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
       <div className="space-y-2 rounded-xl border border-vx-line bg-vx-surface p-3">
         <div className="text-[13px] font-semibold text-white">Özel sorular (en fazla 3)</div>
         {[0, 1, 2].map((i) => {
@@ -137,7 +154,7 @@ function Editor({ product, subs, categories, onClose, onSaved }) {
             <div className="sm:col-span-2"><AreaField label="Teslim için gerekenler (her satıra bir madde)" value={f.requirements} onChange={set('requirements')} rows={3} max={2400} /></div>
             <div className="sm:col-span-2"><TextField label="Arama etiketleri (virgülle)" value={f.tags} onChange={set('tags')} max={300} /></div>
             <h4 className={head}>Sipariş formunda istenecek bilgiler</h4>
-            <div className="sm:col-span-2"><OrderFieldsEditor value={f.orderFields} onChange={set('orderFields')} /></div>
+            <div className="sm:col-span-2"><OrderFieldsEditor value={f.orderFields} onChange={set('orderFields')} category={f.category} /></div>
             <h4 className={head}>Arama motoru (SEO)</h4>
             <TextField label="Sayfa başlığı" value={f.metaTitle} onChange={set('metaTitle')} max={70} hint="Boşsa otomatik." />
             <TextField label="Sayfa açıklaması" value={f.metaDescription} onChange={set('metaDescription')} max={170} />
