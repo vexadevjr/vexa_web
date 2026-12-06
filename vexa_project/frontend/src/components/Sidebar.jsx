@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import { Home, LayoutGrid, Mail, ChevronRight, X } from 'lucide-react'
 import { iconFor } from '../lib/categories.js'
-import { DiscordIcon, GithubIcon, YoutubeIcon, XIcon } from './Icons.jsx'
+import { DiscordIcon, InstagramIcon, TiktokIcon } from './Icons.jsx'
 import vLogo from '../assets/vexstar-logo.png'
 import { siteConfig } from '../config/siteConfig.js'
 import { useSite } from '../context/SiteContext.jsx'
@@ -9,17 +9,14 @@ import { external } from '../lib/scroll.js'
 
 const { routes } = siteConfig
 
-
 const socialDefs = [
   { label: 'Discord', Icon: DiscordIcon, key: 'discord' },
-  { label: 'GitHub', Icon: GithubIcon, key: 'github' },
-  { label: 'YouTube', Icon: YoutubeIcon, key: 'youtube' },
-  { label: 'X', Icon: XIcon, key: 'x' },
+  { label: 'Instagram', Icon: InstagramIcon, key: 'instagram' },
+  { label: 'TikTok', Icon: TiktokIcon, key: 'tiktok' },
 ]
 
 export default function Sidebar({ open, onClose }) {
   const { links, categories } = useSite()
-  // shop categories come from the admin panel, so a new category shows up here automatically
   const items = [
     { label: 'Ana Sayfa', icon: Home, to: routes.home },
     ...categories.map((c) => ({ label: c.name, icon: iconFor(c.icon), to: c.path, chevron: true })),

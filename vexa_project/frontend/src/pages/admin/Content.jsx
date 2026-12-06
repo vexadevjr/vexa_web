@@ -38,9 +38,8 @@ const SECTIONS = [
     { k: 'discord', l: 'Discord davet bağlantısı' },
     { k: 'support', l: 'Destek kanalı' },
     { k: 'payment', l: 'Ödeme / fatura bağlantısı' },
-    { k: 'github', l: 'GitHub' },
-    { k: 'youtube', l: 'YouTube' },
-    { k: 'x', l: 'X (Twitter)' },
+    { k: 'instagram', l: 'Instagram' },
+    { k: 'tiktok', l: 'TikTok' },
   ] },
   { key: 'faq', label: 'Sık Sorulan Sorular', kind: 'list', hint: 'Ana sayfa ve iletişim sayfasındaki sık sorulan sorular. Google’da zengin sonuç için de kullanılır.', blank: { q: '', a: '' }, title: (i) => i.q, fields: [
     { k: 'q', l: 'Soru', max: 200 },

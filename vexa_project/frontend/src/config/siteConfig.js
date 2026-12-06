@@ -93,7 +93,7 @@ export const siteConfig = {
   },
 
   contact: { email: '', discord: '', hours: '', location: '' },
-  links: { discord: '', support: '', payment: '', github: '', youtube: '', x: '' },
+  links: { discord: '', support: '', payment: '', instagram: '', tiktok: '' },
 
   currency: { code: 'TRY', symbol: '₺', locale: 'tr-TR' },
 

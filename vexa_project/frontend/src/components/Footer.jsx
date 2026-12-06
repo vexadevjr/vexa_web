@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowUp, ArrowUpRight, Mail, MessageSquare } from 'lucide-react'
-import { DiscordIcon, GithubIcon, YoutubeIcon, XIcon } from './Icons.jsx'
+import { DiscordIcon, InstagramIcon, TiktokIcon } from './Icons.jsx'
 import Button from './Button.jsx'
 import vLogo from '../assets/vexstar-logo.png'
 import { siteConfig } from '../config/siteConfig.js'
@@ -16,9 +16,8 @@ const columns = (categories) => [
 ]
 const socialDefs = [
   { label: 'Discord', Icon: DiscordIcon, key: 'discord' },
-  { label: 'GitHub', Icon: GithubIcon, key: 'github' },
-  { label: 'YouTube', Icon: YoutubeIcon, key: 'youtube' },
-  { label: 'X', Icon: XIcon, key: 'x' },
+  { label: 'Instagram', Icon: InstagramIcon, key: 'instagram' },
+  { label: 'TikTok', Icon: TiktokIcon, key: 'tiktok' },
 ]
 
 export default function Footer() {
