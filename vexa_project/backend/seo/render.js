@@ -63,7 +63,7 @@ function productPage(d, p) {
   }
 }
 function organization(d) {
-  const sameAs = ['discord', 'github', 'youtube', 'x'].map((k) => d.links[k]).filter((u) => u && /^https:\/\//.test(u) && new URL(u).pathname.length > 1)
+  const sameAs = ['discord', 'instagram', 'tiktok'].map((k) => d.links[k]).filter((u) => u && /^https:\/\//.test(u) && new URL(u).pathname.length > 1)
   const org = {
     '@type': ['Organization', 'ProfessionalService'],
     '@id': `${SITE}/#organization`,
